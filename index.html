@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f0">
+  <meta name="description" content="用翻卡与间隔复习背诵考研政治知识点和分析题。">
+  <title>考研政治 · 背诵卡</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="cards.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <span class="brand-icon" aria-hidden="true">▤</span>
+      <span class="brand">考研政治<span class="brand-divider">/</span>背诵卡</span>
+      <span class="local-label">进度保存在此浏览器</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar" aria-label="资料与练习范围">
+      <h2>背诵资料</h2>
+      <div id="deck-switch" class="decks" role="group" aria-label="选择资料">
+        <button class="deck" type="button" data-deck="handbook" aria-pressed="true">
+          <span class="deck-icon" aria-hidden="true">▤</span>
+          <span><strong>知识点手册</strong><small>马原、史纲与其他考点</small></span>
+          <span class="deck-count" id="handbook-count"></span>
+        </button>
+        <button class="deck" type="button" data-deck="predictions" aria-pressed="false">
+          <span class="deck-icon" aria-hidden="true">▱</span>
+          <span><strong>政治押题课</strong><small>第 34–38 题答题要点</small></span>
+          <span class="deck-count" id="predictions-count"></span>
+        </button>
+      </div>
+      <div class="filters">
+        <label for="group">练习范围</label>
+        <select id="group"></select>
+        <div id="mode-switch" class="modes" role="group" aria-label="练习模式">
+          <button type="button" data-mode="due" aria-pressed="true">今日待背</button>
+          <button type="button" data-mode="all" aria-pressed="false">全部</button>
+          <button type="button" data-mode="hard" aria-pressed="false">难记</button>
+        </div>
+      </div>
+      <dl class="stats">
+        <div><dt>待复习</dt><dd id="due-count">0</dd></div>
+        <div><dt>未学习</dt><dd id="new-count">0</dd></div>
+        <div><dt>已熟记</dt><dd id="known-count">0</dd></div>
+      </dl>
+    </aside>
+
+    <section class="study" aria-labelledby="deck-title">
+      <div class="study-heading">
+        <div><h1 id="deck-title"></h1><p id="deck-description"></p></div>
+        <span id="round-count" class="round-count"></span>
+      </div>
+      <div id="progress-area" class="progress-area">
+        <progress id="progress" aria-label="本轮卡片进度" value="0" max="1"></progress>
+        <span id="progress-label"></span>
+      </div>
+      <article id="flashcard" class="flashcard" aria-labelledby="question" hidden>
+        <div class="card-meta"><span id="topic"></span><span id="face">正面</span></div>
+        <h2 id="question" tabindex="-1"></h2>
+        <div id="answer-content" class="answer-content" hidden>
+          <h3>参考要点</h3>
+          <p id="answer"></p>
+        </div>
+        <footer id="source" class="source"></footer>
+      </article>
+      <div id="controls" class="controls" hidden>
+        <button id="reveal" class="primary" type="button">显示答案 <kbd>空格</kbd></button>
+        <div id="grades" class="grades" role="group" aria-label="自评掌握程度" hidden>
+          <button type="button" data-grade="again"><strong>没记住</strong><small>本轮重背 · 1</small></button>
+          <button type="button" data-grade="hard"><strong>有点模糊</strong><small>明天再背 · 2</small></button>
+          <button type="button" data-grade="good"><strong>记住了</strong><small id="good-label"></small></button>
+        </div>
+      </div>
+      <div id="empty" class="flashcard empty" hidden>
+        <h2 id="empty-title" tabindex="-1"></h2>
+        <p id="empty-message"></p>
+        <button id="empty-action" class="primary" type="button"></button>
+      </div>
+      <p id="notice" class="notice" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,264 @@
+(() => {
+  'use strict';
+
+  const decks = {
+    handbook: {
+      title: '知识点手册',
+      description: '回忆概念、辨析易混点、练习计算。',
+      source: '《27 考研政治一页纸·知识点手册》',
+    },
+    predictions: {
+      title: '政治押题课',
+      description: '从材料识别考点，闭卷说出答题要点。',
+      source: '《政治押题课资料》',
+    },
+  };
+
+  const cards = window.studyCards;
+  const key = 'politics-flashcards.progress.v1';
+  const intervals = [1, 3, 7, 14, 30];
+  const dailyNewLimit = 15;
+  const byId = (id) => document.getElementById(id);
+  const deckButtons = [...document.querySelectorAll('[data-deck]')];
+  const modeButtons = [...document.querySelectorAll('[data-mode]')];
+  const gradeButtons = [...document.querySelectorAll('[data-grade]')];
+  const groupSelect = byId('group');
+  let storageAvailable = true;
+  const progress = loadProgress();
+  const selection = { deck: 'handbook', mode: 'due', group: 'all' };
+  const lastGroup = { handbook: 'all', predictions: 'all' };
+  let queue = [];
+  let roundSize = 0;
+  let completed = 0;
+  let revealed = false;
+  let retried = new Set();
+
+  function loadProgress() {
+    try {
+      const data = JSON.parse(localStorage.getItem(key) || '{}');
+      return Object.assign(Object.create(null), data);
+    } catch {
+      storageAvailable = false;
+      return Object.create(null);
+    }
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(key, JSON.stringify(progress));
+      storageAvailable = true;
+    } catch {
+      storageAvailable = false;
+    }
+  }
+
+  function dateKey(offset = 0) {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0'),
+    ].join('-');
+  }
+
+  function inDeck() {
+    return cards.filter((card) => card.deck === selection.deck);
+  }
+
+  function inGroup() {
+    return inDeck().filter((card) => selection.group === 'all' || card.group === selection.group);
+  }
+
+  function isDue(card, today) {
+    return progress[card.id] && progress[card.id].due <= today;
+  }
+
+  function rebuildGroups() {
+    const groups = [...new Set(inDeck().map((card) => card.group))];
+    groupSelect.replaceChildren(new Option('全部章节', 'all'),
+      ...groups.map((group) => new Option(group, group)));
+    groupSelect.value = selection.group;
+  }
+
+  function startRound(focusCard = false) {
+    const pool = inGroup();
+    const today = dateKey();
+    const due = pool.filter((card) => isDue(card, today));
+    const fresh = pool.filter((card) => !progress[card.id]);
+    const introducedToday = inDeck().filter((card) => progress[card.id]?.first === today).length;
+    const allowance = Math.max(0, dailyNewLimit - introducedToday);
+    if (selection.mode === 'all') {
+      queue = pool;
+    } else if (selection.mode === 'hard') {
+      queue = pool.filter((card) => progress[card.id]?.needsPractice);
+    } else {
+      queue = [...due, ...fresh.slice(0, allowance)];
+    }
+    roundSize = queue.length;
+    completed = 0;
+    revealed = false;
+    retried = new Set();
+    byId('notice').textContent = storageAvailable ? '' : '浏览器存储不可用，刷新可能丢失进度。';
+    render();
+    if (focusCard) focusCurrent();
+  }
+
+  function setMode(mode) {
+    selection.mode = mode;
+    startRound(true);
+  }
+
+  function render() {
+    const deck = decks[selection.deck];
+    const pool = inGroup();
+    const today = dateKey();
+    const current = queue[0];
+
+    deckButtons.forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.deck === selection.deck));
+    });
+    modeButtons.forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.mode === selection.mode));
+    });
+    byId('deck-title').textContent = deck.title;
+    byId('deck-description').textContent = deck.description;
+    byId('due-count').textContent = pool.filter((card) => isDue(card, today)).length;
+    byId('new-count').textContent = pool.filter((card) => !progress[card.id]).length;
+    byId('known-count').textContent = pool.filter((card) => (progress[card.id]?.streak ?? 0) >= 3).length;
+    byId('round-count').textContent = roundSize ? `本轮 ${roundSize} 张` : '本轮 0 张';
+    byId('progress-area').hidden = roundSize === 0;
+    byId('progress').max = Math.max(1, roundSize);
+    byId('progress').value = completed;
+    byId('progress-label').textContent = `${completed} / ${roundSize}`;
+
+    byId('flashcard').hidden = !current;
+    byId('controls').hidden = !current;
+    byId('empty').hidden = Boolean(current);
+    if (!current) {
+      renderEmpty(pool);
+      return;
+    }
+    byId('topic').textContent = `${current.group} · ${current.topic}`;
+    byId('face').textContent = revealed ? '背面' : '正面';
+    byId('question').textContent = current.question;
+    byId('answer').textContent = revealed ? current.answer : '';
+    byId('answer-content').hidden = !revealed;
+    byId('reveal').hidden = revealed;
+    byId('grades').hidden = !revealed;
+    const number = current.number ? ` · 知识点 ${current.number}` : '';
+    byId('source').textContent = `${deck.source} · 印刷页 ${current.page}${number}`;
+    const previous = progress[current.id];
+    const days = goodInterval(previous);
+    byId('good-label').textContent = previous?.due > today
+      ? '按原日期再背 · 3'
+      : `${days === 1 ? '明天' : days + ' 天后'}再背 · 3`;
+  }
+
+  function renderEmpty(pool) {
+    const unread = pool.some((card) => !progress[card.id]);
+    const hardMode = selection.mode === 'hard';
+    const allMode = selection.mode === 'all';
+    byId('empty-title').textContent = roundSize ? '本轮练习完成' : hardMode ? '暂无难记卡片' : '今天的待背卡已清空';
+    byId('empty-message').textContent = allMode
+      ? '本轮卡片已全部自评。'
+      : hardMode ? '标为“没记住”或“有点模糊”的卡会出现在这里。'
+        : unread ? '今日待背按每份资料最多 15 张新卡安排。想继续，可以练习全部卡片。'
+          : '到期卡片会在下次复习时出现。';
+    const hasDue = selection.mode === 'due' && pool.some((card) => isDue(card, dateKey()));
+    byId('empty-action').textContent = hasDue ? '继续复习待背卡' : allMode ? '再练一轮' : '练习全部卡片';
+    byId('empty-action').dataset.nextMode = hasDue ? 'due' : 'all';
+  }
+
+  function focusCurrent() {
+    byId(queue.length ? 'question' : 'empty-title').focus({ preventScroll: true });
+  }
+
+  function reveal() {
+    if (!queue.length || revealed) return;
+    revealed = true;
+    render();
+    gradeButtons[0].focus({ preventScroll: true });
+  }
+
+  function goodInterval(previous) {
+    return intervals[Math.min(previous?.streak ?? 0, intervals.length - 1)];
+  }
+
+  function grade(result) {
+    if (!revealed || !queue.length) return;
+    const current = queue.shift();
+    const previous = progress[current.id];
+    const isGood = result === 'good';
+    const repeat = result === 'again' && !retried.has(current.id);
+    const days = isGood ? goodInterval(previous) : result === 'hard' ? 1 : 0;
+    const streak = isGood ? Math.min((previous?.streak ?? 0) + 1, intervals.length) : 0;
+
+    const keepSchedule = isGood && previous?.due > dateKey();
+    progress[current.id] = keepSchedule ? { ...previous, needsPractice: false } : {
+      first: previous?.first ?? dateKey(),
+      due: dateKey(days),
+      streak,
+      needsPractice: !isGood,
+    };
+    saveProgress();
+    if (repeat) {
+      retried.add(current.id);
+      queue.splice(Math.min(2, queue.length), 0, current);
+      roundSize += 1;
+    }
+
+    completed += 1;
+    revealed = false;
+    const next = keepSchedule ? `这张卡下次复习日期仍为 ${previous.due}。`
+      : repeat ? '这张卡会在本轮再出现一次。'
+      : days === 0 ? '这张卡已加回今日待背。'
+        : days === 1 ? '这张卡明天再背。' : `这张卡 ${days} 天后再背。`;
+    byId('notice').textContent = storageAvailable ? next : `${next} 浏览器存储不可用，刷新会丢失本次进度。`;
+    render();
+    focusCurrent();
+  }
+
+  for (const deck of Object.keys(decks)) {
+    byId(`${deck}-count`).textContent = cards.filter((card) => card.deck === deck).length;
+  }
+  for (const button of deckButtons) {
+    button.addEventListener('click', () => {
+      if (selection.deck === button.dataset.deck) return;
+      selection.deck = button.dataset.deck;
+      selection.group = lastGroup[selection.deck];
+      rebuildGroups();
+      startRound();
+    });
+  }
+  for (const button of modeButtons) {
+    button.addEventListener('click', () => {
+      if (selection.mode !== button.dataset.mode) setMode(button.dataset.mode);
+    });
+  }
+  groupSelect.addEventListener('change', () => {
+    selection.group = groupSelect.value;
+    lastGroup[selection.deck] = selection.group;
+    startRound();
+  });
+  byId('reveal').addEventListener('click', reveal);
+  for (const button of gradeButtons) {
+    button.addEventListener('click', () => grade(button.dataset.grade));
+  }
+  byId('empty-action').addEventListener('click', () => setMode(byId('empty-action').dataset.nextMode));
+  document.addEventListener('keydown', (event) => {
+    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
+        event.target.closest('select, input, textarea, [contenteditable]') || !queue.length) return;
+    if (event.code === 'Space' && !revealed && !event.target.closest('button')) {
+      event.preventDefault();
+      reveal();
+    }
+    if (revealed && /^[1-3]$/.test(event.key)) {
+      event.preventDefault();
+      grade(gradeButtons[Number(event.key) - 1].dataset.grade);
+    }
+  });
+
+  rebuildGroups();
+  startRound();
+})();
