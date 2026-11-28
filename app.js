@@ -23,6 +23,13 @@
   const modeButtons = [...document.querySelectorAll('[data-mode]')];
   const gradeButtons = [...document.querySelectorAll('[data-grade]')];
   const groupSelect = byId('group');
+  const mobileLayout = window.matchMedia('(max-width: 720px)');
+  const installButton = byId('install');
+  const installHelp = byId('install-help');
+  const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+  let installPrompt;
   let storageAvailable = true;
   const progress = loadProgress();
   const selection = { deck: 'handbook', mode: 'due', group: 'all' };
@@ -141,6 +148,8 @@
     }
     byId('topic').textContent = `${current.group} · ${current.topic}`;
     byId('face').textContent = revealed ? '背面' : '正面';
+    byId('flashcard').dataset.face = revealed ? 'answer' : 'question';
+    byId('tap-card').hidden = revealed;
     byId('question').textContent = current.question;
     byId('answer').textContent = revealed ? current.answer : '';
     byId('answer-content').hidden = !revealed;
@@ -151,8 +160,8 @@
     const previous = progress[current.id];
     const days = goodInterval(previous);
     byId('good-label').textContent = previous?.due > today
-      ? '按原日期再背 · 3'
-      : `${days === 1 ? '明天' : days + ' 天后'}再背 · 3`;
+      ? '按原日期再背'
+      : `${days === 1 ? '明天' : days + ' 天后'}再背`;
   }
 
   function renderEmpty(pool) {
@@ -171,14 +180,20 @@
   }
 
   function focusCurrent() {
-    byId(queue.length ? 'question' : 'empty-title').focus({ preventScroll: true });
+    const heading = byId(queue.length ? 'question' : 'empty-title');
+    heading.focus({ preventScroll: true });
+    if (mobileLayout.matches && heading.getBoundingClientRect().top < 12) window.scrollTo(0, 0);
   }
 
   function reveal() {
     if (!queue.length || revealed) return;
     revealed = true;
     render();
-    gradeButtons[0].focus({ preventScroll: true });
+    const heading = byId('answer-heading');
+    heading.focus({ preventScroll: true });
+    if (mobileLayout.matches && heading.getBoundingClientRect().bottom >= byId('controls').getBoundingClientRect().top) {
+      heading.scrollIntoView({ block: 'center' });
+    }
   }
 
   function goodInterval(previous) {
@@ -242,13 +257,14 @@
     startRound();
   });
   byId('reveal').addEventListener('click', reveal);
+  byId('tap-card').addEventListener('click', reveal);
   for (const button of gradeButtons) {
     button.addEventListener('click', () => grade(button.dataset.grade));
   }
   byId('empty-action').addEventListener('click', () => setMode(byId('empty-action').dataset.nextMode));
   document.addEventListener('keydown', (event) => {
     if (event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
-        event.target.closest('select, input, textarea, [contenteditable]') || !queue.length) return;
+        installHelp.open || event.target.closest('select, input, textarea, [contenteditable]') || !queue.length) return;
     if (event.code === 'Space' && !revealed && !event.target.closest('button')) {
       event.preventDefault();
       reveal();
@@ -258,6 +274,34 @@
       grade(gradeButtons[Number(event.key) - 1].dataset.grade);
     }
   });
+
+  if (appleMobile && !standalone) installButton.hidden = false;
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    installButton.hidden = Boolean(standalone);
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = undefined;
+    installButton.hidden = true;
+  });
+  installButton.addEventListener('click', async () => {
+    if (!installPrompt) {
+      if (appleMobile) installHelp.showModal();
+      return;
+    }
+    const prompt = installPrompt;
+    installPrompt = undefined;
+    installButton.hidden = !appleMobile;
+    await prompt.prompt();
+  });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch((error) => {
+        console.warn('离线缓存未启用', error);
+      });
+    }, { once: true });
+  }
 
   rebuildGroups();
   startRound();
