@@ -183,6 +183,9 @@ progress::-moz-progress-bar { background: #367953; border-radius: 1rem; }
 .answer-content { border-top: 1px solid var(--line); padding-top: .9rem; }
 .answer-content h3 { margin: 0 0 .32rem; font-size: .875rem; color: var(--green); }
 .answer-content p { margin: 0 0 .9rem; line-height: 1.75; white-space: pre-line; overflow-wrap: anywhere; }
+.answer-content .source-note { padding: .65rem .75rem; border-radius: .55rem; background: #f5f4e9; color: #5d552b; font-size: .875rem; }
+.source-note a { color: #17513a; text-underline-offset: .18em; }
+.source-note a:focus-visible { outline: 2px solid #397a58; outline-offset: 3px; }
 .source { color: var(--muted); font-size: .8125rem; padding-top: .5rem; overflow-wrap: anywhere; }
 
 .dock { display: flex; flex-direction: column; gap: .35rem; margin-top: .75rem; }

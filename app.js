@@ -74,6 +74,7 @@
   }
 
   function inGroup() {
+    if (selection.group === 'expanded') return inDeck().filter((card) => card.kind === 'source');
     return inDeck().filter((card) => selection.group === 'all' || card.group === selection.group);
   }
 
@@ -83,8 +84,11 @@
 
   function rebuildGroups() {
     const groups = [...new Set(inDeck().map((card) => card.group))];
-    groupSelect.replaceChildren(new Option('全部章节', 'all'),
-      ...groups.map((group) => new Option(group, group)));
+    groupSelect.replaceChildren(
+      new Option('全部章节', 'all'),
+      new Option('仅看补全卡', 'expanded'),
+      ...groups.map((group) => new Option(group, group)),
+    );
     groupSelect.value = selection.group;
   }
 
@@ -147,12 +151,19 @@
       return;
     }
     byId('topic').textContent = `${current.group} · ${current.topic}`;
-    byId('face').textContent = revealed ? '背面' : '正面';
+    const isExpanded = current.kind === 'source';
+    byId('face').textContent = (isExpanded ? '补全 · ' : '') + (revealed ? '背面' : '正面');
     byId('flashcard').dataset.face = revealed ? 'answer' : 'question';
     byId('tap-card').hidden = revealed;
     byId('question').textContent = current.question;
     byId('answer').textContent = revealed ? current.answer : '';
     byId('answer-content').hidden = !revealed;
+    const note = byId('source-note');
+    const noteLink = byId('source-note-link');
+    note.hidden = !revealed || !current.note;
+    byId('source-note-text').textContent = note.hidden ? '' : current.note;
+    noteLink.hidden = note.hidden || !current.noteUrl;
+    if (!noteLink.hidden) noteLink.href = current.noteUrl;
     byId('reveal').hidden = revealed;
     byId('grades').hidden = !revealed;
     const number = current.number ? ` · 知识点 ${current.number}` : '';
