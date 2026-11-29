@@ -356,3 +356,29 @@ dialog .primary { width: 100%; }
 @media (max-width: 720px) {
   body:has(#knowledge-view:not([hidden])) .top { position: sticky; top: 0; z-index: 2; }
 }
+
+.front-actions { display: flex; gap: .55rem; }
+.front-actions #reveal { flex: 1; min-width: 0; }
+.secondary {
+  min-height: 52px;
+  padding: .65rem .85rem;
+  border: 1px solid #b9cbbd;
+  border-radius: .9rem;
+  background: #f8fbf6;
+  color: var(--green);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.secondary[aria-expanded="true"] { background: #daebdc; }
+.secondary:active { filter: brightness(.94); }
+.memory-hint {
+  margin: 0 0 .65rem;
+  padding: .65rem .8rem;
+  border: 1px solid #d4e2d0;
+  border-radius: .65rem;
+  background: #eef6eb;
+  color: #264a36;
+}
+.memory-hint strong { font-size: .875rem; }
+.memory-hint p { margin: .15rem 0 0; overflow-wrap: anywhere; }
+.knowledge-hint { margin: .8rem; }

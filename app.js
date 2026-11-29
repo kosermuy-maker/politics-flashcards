@@ -15,6 +15,7 @@
   };
 
   const cards = window.studyCards;
+  const memory = window.studyMemory ?? {};
   const key = 'politics-flashcards.progress.v1';
   const intervals = [1, 3, 7, 14, 30];
   const dailyNewLimit = 15;
@@ -43,6 +44,7 @@
   let roundSize = 0;
   let completed = 0;
   let revealed = false;
+  let hintVisible = false;
   let retried = new Set();
 
   function loadProgress() {
@@ -114,6 +116,7 @@
     roundSize = queue.length;
     completed = 0;
     revealed = false;
+    hintVisible = false;
     retried = new Set();
     byId('notice').textContent = storageAvailable ? '' : '浏览器存储不可用，刷新可能丢失进度。';
     render();
@@ -169,7 +172,14 @@
     byId('source-note-text').textContent = note.hidden ? '' : current.note;
     noteLink.hidden = note.hidden || !current.noteUrl;
     if (!noteLink.hidden) noteLink.href = current.noteUrl;
-    byId('reveal').hidden = revealed;
+    const hint = memory[knowledgeKey(current)];
+    const hintToggle = byId('hint-toggle');
+    byId('front-actions').hidden = revealed;
+    byId('study-hint').hidden = !hintVisible || !hint;
+    byId('study-hint-text').textContent = hintVisible && hint ? hint : '';
+    hintToggle.hidden = !hint;
+    hintToggle.textContent = hintVisible ? '收起提示' : '看提示';
+    hintToggle.setAttribute('aria-expanded', String(hintVisible));
     byId('grades').hidden = !revealed;
     byId('source').textContent = sourceLabel(current);
     const previous = progress[current.id];
@@ -198,6 +208,17 @@
     const heading = byId(queue.length ? 'question' : 'empty-title');
     heading.focus({ preventScroll: true });
     if (mobileLayout.matches && heading.getBoundingClientRect().top < 12) window.scrollTo(0, 0);
+  }
+
+  function toggleHint() {
+    if (!queue.length || revealed || !memory[knowledgeKey(queue[0])]) return;
+    hintVisible = !hintVisible;
+    render();
+    const hint = byId('study-hint');
+    if (hintVisible && mobileLayout.matches &&
+        hint.getBoundingClientRect().bottom >= byId('controls').getBoundingClientRect().top) {
+      hint.scrollIntoView({ block: 'center' });
+    }
   }
 
   function reveal() {
@@ -240,6 +261,7 @@
 
     completed += 1;
     revealed = false;
+    hintVisible = false;
     const next = keepSchedule ? `这张卡下次复习日期仍为 ${previous.due}。`
       : repeat ? '这张卡会在本轮再出现一次。'
       : days === 0 ? '这张卡已加回今日待背。'
@@ -266,12 +288,16 @@
     return text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   }
 
+  function knowledgeKey(card) {
+    return card.number ? `h${card.number}` : card.id;
+  }
+
   function buildKnowledgeEntries() {
     const entries = new Map();
     for (const card of cards) {
-      const id = card.number ? `handbook:${card.number}` : card.id;
+      const id = knowledgeKey(card);
       if (!entries.has(id)) {
-        entries.set(id, { deck: card.deck, group: card.group, title: card.question, cards: [] });
+        entries.set(id, { deck: card.deck, group: card.group, title: card.question, hint: memory[id], cards: [] });
       }
       const entry = entries.get(id);
       entry.cards.push(card);
@@ -346,6 +372,13 @@
       appendText(label, 'span', entry.title);
       detail.addEventListener('toggle', () => {
         if (!detail.open || detail.childElementCount > 1) return;
+        if (entry.hint) {
+          const hint = document.createElement('div');
+          hint.className = 'memory-hint knowledge-hint';
+          appendText(hint, 'strong', '记忆提示');
+          appendText(hint, 'p', entry.hint);
+          detail.append(hint);
+        }
         for (const card of entry.cards) appendKnowledgeAnswer(detail, card, entry.cards.length > 1);
       });
       section.append(detail);
@@ -393,6 +426,7 @@
     lastGroup[selection.deck] = selection.group;
     startRound();
   });
+  byId('hint-toggle').addEventListener('click', toggleHint);
   byId('reveal').addEventListener('click', reveal);
   byId('tap-card').addEventListener('click', reveal);
   for (const button of gradeButtons) {

@@ -10,9 +10,10 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script defer src="cards.js?v=3"></script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="memory.js?v=5"></script>
+  <script defer src="app.js?v=5"></script>
 </head>
 <body>
   <header class="top">
@@ -70,6 +71,10 @@
       <article id="flashcard" class="flashcard" aria-labelledby="question" hidden>
         <div class="card-meta"><span id="topic"></span><span id="face">正面</span></div>
         <h2 id="question" tabindex="-1"></h2>
+        <div id="study-hint" class="memory-hint" hidden>
+          <strong>记忆提示</strong>
+          <p id="study-hint-text"></p>
+        </div>
         <div id="answer-content" class="answer-content" hidden>
           <h3 id="answer-heading" tabindex="-1">参考要点</h3>
           <p id="source-note" class="source-note" hidden><span id="source-note-text"></span> <a id="source-note-link" target="_blank" rel="noopener" hidden>查看官方来源</a></p>
@@ -86,7 +91,10 @@
       <div class="dock">
         <p id="notice" class="notice" role="status"></p>
         <div id="controls" class="controls" hidden>
-          <button id="reveal" class="primary" type="button">翻看答案 <kbd>空格</kbd></button>
+          <div id="front-actions" class="front-actions">
+            <button id="hint-toggle" class="secondary" type="button" aria-controls="study-hint" aria-expanded="false" hidden>看提示</button>
+            <button id="reveal" class="primary" type="button">翻看答案 <kbd>空格</kbd></button>
+          </div>
           <div id="grades" class="grades" role="group" aria-label="自评掌握程度" hidden>
             <button type="button" data-grade="again"><strong>没记住</strong><small>本轮重背 <kbd>1</kbd></small></button>
             <button type="button" data-grade="hard"><strong>有点模糊</strong><small>明天再背 <kbd>2</kbd></small></button>
