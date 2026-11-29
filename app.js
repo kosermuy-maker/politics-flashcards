@@ -38,8 +38,14 @@
   let installPrompt;
   let storageAvailable = true;
   const progress = loadProgress();
-  const selection = { deck: 'handbook', mode: 'due', group: 'all' };
-  const lastGroup = { handbook: 'all', predictions: 'all' };
+  const pendingProgress = Object.create(null);
+  const savedDeck = Object.hasOwn(decks, progress.$deck) ? progress.$deck : 'handbook';
+  const selection = {
+    deck: savedDeck,
+    mode: modeButtons.some((button) => button.dataset.mode === progress.$mode) ? progress.$mode : 'daily',
+    group: 'all',
+  };
+  selection.group = savedGroup();
   let queue = [];
   let roundSize = 0;
   let completed = 0;
@@ -57,9 +63,15 @@
     }
   }
 
-  function saveProgress() {
+  function saveProgress(updates) {
+    Object.assign(progress, updates);
+    Object.assign(pendingProgress, updates);
     try {
-      localStorage.setItem(key, JSON.stringify(progress));
+      const stored = loadProgress();
+      const merged = Object.assign(Object.create(null), stored, pendingProgress);
+      localStorage.setItem(key, JSON.stringify(merged));
+      Object.assign(progress, merged);
+      for (const id of Object.keys(pendingProgress)) delete pendingProgress[id];
       storageAvailable = true;
     } catch {
       storageAvailable = false;
@@ -85,6 +97,24 @@
     return inDeck().filter((card) => selection.group === 'all' || card.group === selection.group);
   }
 
+  function savedGroup() {
+    const group = progress[`$group:${selection.deck}`];
+    return group === 'expanded' || inDeck().some((card) => card.group === group) ? group : 'all';
+  }
+
+  function orderKey() {
+    return `$ordered:${selection.deck}:${selection.group}`;
+  }
+
+  function dailyRank(card, day) {
+    let hash = 2166136261;
+    for (const letter of `${day}:${card.id}`) {
+      hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
+    }
+    hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+    return (hash ^ (hash >>> 13)) >>> 0;
+  }
+
   function isDue(card, today) {
     return progress[card.id] && progress[card.id].due <= today;
   }
@@ -101,20 +131,23 @@
 
   function startRound(focusCard = false) {
     const pool = inGroup();
-    const today = dateKey();
-    const due = pool.filter((card) => isDue(card, today));
-    const fresh = pool.filter((card) => !progress[card.id]);
-    const introducedToday = inDeck().filter((card) => progress[card.id]?.first === today).length;
-    const allowance = Math.max(0, dailyNewLimit - introducedToday);
-    if (selection.mode === 'all') {
-      queue = pool;
+    completed = 0;
+    if (selection.mode === 'ordered') {
+      const next = progress[orderKey()];
+      completed = next === null ? pool.length : Math.max(0, pool.findIndex((card) => card.id === next));
+      queue = pool.slice(completed);
     } else if (selection.mode === 'hard') {
       queue = pool.filter((card) => progress[card.id]?.needsPractice);
     } else {
+      const today = dateKey();
+      const compare = (a, b) => dailyRank(a, today) - dailyRank(b, today) || a.id.localeCompare(b.id);
+      const due = pool.filter((card) => isDue(card, today)).sort(compare);
+      const fresh = pool.filter((card) => !progress[card.id]).sort(compare);
+      const introducedToday = inDeck().filter((card) => progress[card.id]?.dailyFirst === today).length;
+      const allowance = Math.max(0, dailyNewLimit - introducedToday);
       queue = [...due, ...fresh.slice(0, allowance)];
     }
-    roundSize = queue.length;
-    completed = 0;
+    roundSize = completed + queue.length;
     revealed = false;
     hintVisible = false;
     retried = new Set();
@@ -125,6 +158,7 @@
 
   function setMode(mode) {
     selection.mode = mode;
+    saveProgress({ $mode: mode });
     startRound(true);
   }
 
@@ -145,7 +179,8 @@
     byId('due-count').textContent = pool.filter((card) => isDue(card, today)).length;
     byId('new-count').textContent = pool.filter((card) => !progress[card.id]).length;
     byId('known-count').textContent = pool.filter((card) => (progress[card.id]?.streak ?? 0) >= 3).length;
-    byId('round-count').textContent = roundSize ? `本轮 ${roundSize} 张` : '本轮 0 张';
+    byId('round-count').textContent = selection.mode === 'ordered'
+      ? `顺序刷 · ${roundSize} 张` : `本轮 ${roundSize} 张`;
     byId('progress-area').hidden = roundSize === 0;
     byId('progress').max = Math.max(1, roundSize);
     byId('progress').value = completed;
@@ -181,6 +216,7 @@
     hintToggle.textContent = hintVisible ? '收起提示' : '看提示';
     hintToggle.setAttribute('aria-expanded', String(hintVisible));
     byId('grades').hidden = !revealed;
+    byId('again-label').textContent = selection.mode === 'ordered' ? '加入难记' : '本轮重背';
     byId('source').textContent = sourceLabel(current);
     const previous = progress[current.id];
     const days = goodInterval(previous);
@@ -190,18 +226,24 @@
   }
 
   function renderEmpty(pool) {
+    const action = byId('empty-action');
+    if (selection.mode === 'ordered') {
+      byId('empty-title').textContent = '顺序刷已完成';
+      byId('empty-message').textContent = '这个范围已刷到最后一张。可以从头再刷，或切换到每日随机。';
+      action.textContent = '从头顺序刷';
+      action.dataset.nextMode = 'restart-ordered';
+      return;
+    }
+
     const unread = pool.some((card) => !progress[card.id]);
     const hardMode = selection.mode === 'hard';
-    const allMode = selection.mode === 'all';
-    byId('empty-title').textContent = roundSize ? '本轮练习完成' : hardMode ? '暂无难记卡片' : '今天的待背卡已清空';
-    byId('empty-message').textContent = allMode
-      ? '本轮卡片已全部自评。'
-      : hardMode ? '标为“没记住”或“有点模糊”的卡会出现在这里。'
-        : unread ? '今日待背按每份资料最多 15 张新卡安排。想继续，可以练习全部卡片。'
+    byId('empty-title').textContent = roundSize ? '本轮练习完成' : hardMode ? '暂无难记卡片' : '今天的随机练习已完成';
+    byId('empty-message').textContent = hardMode ? '标为“没记住”或“有点模糊”的卡会出现在这里。'
+        : unread ? '每日随机按每份资料最多 15 张新卡安排。想继续，可以切换到顺序刷。'
           : '到期卡片会在下次复习时出现。';
-    const hasDue = selection.mode === 'due' && pool.some((card) => isDue(card, dateKey()));
-    byId('empty-action').textContent = hasDue ? '继续复习待背卡' : allMode ? '再练一轮' : '练习全部卡片';
-    byId('empty-action').dataset.nextMode = hasDue ? 'due' : 'all';
+    const hasDue = selection.mode === 'daily' && pool.some((card) => isDue(card, dateKey()));
+    action.textContent = hasDue ? '继续复习到期卡' : '进入顺序刷';
+    action.dataset.nextMode = hasDue ? 'daily' : 'ordered';
   }
 
   function focusCurrent() {
@@ -241,29 +283,34 @@
     const current = queue.shift();
     const previous = progress[current.id];
     const isGood = result === 'good';
-    const repeat = result === 'again' && !retried.has(current.id);
+    const ordered = selection.mode === 'ordered';
+    const repeat = result === 'again' && !ordered && !retried.has(current.id);
     const days = isGood ? goodInterval(previous) : result === 'hard' ? 1 : 0;
     const streak = isGood ? Math.min((previous?.streak ?? 0) + 1, intervals.length) : 0;
 
     const keepSchedule = isGood && previous?.due > dateKey();
-    progress[current.id] = keepSchedule ? { ...previous, needsPractice: false } : {
+    const record = keepSchedule ? { ...previous, needsPractice: false } : {
       first: previous?.first ?? dateKey(),
       due: dateKey(days),
       streak,
       needsPractice: !isGood,
+      dailyFirst: previous ? previous.dailyFirst : selection.mode === 'daily' ? dateKey() : undefined,
     };
-    saveProgress();
     if (repeat) {
       retried.add(current.id);
       queue.splice(Math.min(2, queue.length), 0, current);
       roundSize += 1;
     }
+    const updates = { [current.id]: record };
+    if (ordered) updates[orderKey()] = queue[0]?.id ?? null;
+    saveProgress(updates);
 
     completed += 1;
     revealed = false;
     hintVisible = false;
     const next = keepSchedule ? `这张卡下次复习日期仍为 ${previous.due}。`
       : repeat ? '这张卡会在本轮再出现一次。'
+        : ordered && result === 'again' ? '已加入难记卡片。'
       : days === 0 ? '这张卡已加回今日待背。'
         : days === 1 ? '这张卡明天再背。' : `这张卡 ${days} 天后再背。`;
     byId('notice').textContent = storageAvailable ? next : `${next} 浏览器存储不可用，刷新会丢失本次进度。`;
@@ -411,7 +458,8 @@
     button.addEventListener('click', () => {
       if (selection.deck === button.dataset.deck) return;
       selection.deck = button.dataset.deck;
-      selection.group = lastGroup[selection.deck];
+      selection.group = savedGroup();
+      saveProgress({ $deck: selection.deck });
       rebuildGroups();
       startRound();
     });
@@ -423,7 +471,7 @@
   }
   groupSelect.addEventListener('change', () => {
     selection.group = groupSelect.value;
-    lastGroup[selection.deck] = selection.group;
+    saveProgress({ [`$group:${selection.deck}`]: selection.group });
     startRound();
   });
   byId('hint-toggle').addEventListener('click', toggleHint);
@@ -432,7 +480,15 @@
   for (const button of gradeButtons) {
     button.addEventListener('click', () => grade(button.dataset.grade));
   }
-  byId('empty-action').addEventListener('click', () => setMode(byId('empty-action').dataset.nextMode));
+  byId('empty-action').addEventListener('click', () => {
+    const mode = byId('empty-action').dataset.nextMode;
+    if (mode === 'restart-ordered') {
+      saveProgress({ [orderKey()]: inGroup()[0]?.id ?? null });
+      startRound(true);
+    } else {
+      setMode(mode);
+    }
+  });
   document.addEventListener('keydown', (event) => {
     if (!knowledgeView.hidden || event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
         installHelp.open || event.target.closest('select, input, textarea, [contenteditable]') || !queue.length) return;

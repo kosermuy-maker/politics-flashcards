@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="style.css?v=5">
   <script defer src="cards.js?v=3"></script>
   <script defer src="memory.js?v=5"></script>
-  <script defer src="app.js?v=5"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body>
   <header class="top">
@@ -47,8 +47,8 @@
         <label class="visually-hidden" for="group">练习范围</label>
         <div class="select-wrap"><select id="group"></select></div>
         <div id="mode-switch" class="modes" role="group" aria-label="练习模式">
-          <button type="button" data-mode="due" aria-pressed="true">今日待背</button>
-          <button type="button" data-mode="all" aria-pressed="false">全部</button>
+          <button type="button" data-mode="daily" aria-pressed="true">每日随机</button>
+          <button type="button" data-mode="ordered" aria-pressed="false">顺序刷</button>
           <button type="button" data-mode="hard" aria-pressed="false">难记</button>
         </div>
       </div>
@@ -96,7 +96,7 @@
             <button id="reveal" class="primary" type="button">翻看答案 <kbd>空格</kbd></button>
           </div>
           <div id="grades" class="grades" role="group" aria-label="自评掌握程度" hidden>
-            <button type="button" data-grade="again"><strong>没记住</strong><small>本轮重背 <kbd>1</kbd></small></button>
+            <button type="button" data-grade="again"><strong>没记住</strong><small><span id="again-label"></span> <kbd>1</kbd></small></button>
             <button type="button" data-grade="hard"><strong>有点模糊</strong><small>明天再背 <kbd>2</kbd></small></button>
             <button type="button" data-grade="good"><strong>记住了</strong><small><span id="good-label"></span> <kbd>3</kbd></small></button>
           </div>
