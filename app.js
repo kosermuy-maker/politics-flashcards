@@ -23,6 +23,11 @@
   const modeButtons = [...document.querySelectorAll('[data-mode]')];
   const gradeButtons = [...document.querySelectorAll('[data-grade]')];
   const groupSelect = byId('group');
+  const knowledgeView = byId('knowledge-view');
+  const knowledgeDeck = byId('knowledge-deck');
+  const knowledgeGroup = byId('knowledge-group');
+  const knowledgeSearch = byId('knowledge-search');
+  const knowledgeList = byId('knowledge-list');
   const mobileLayout = window.matchMedia('(max-width: 720px)');
   const installButton = byId('install');
   const installHelp = byId('install-help');
@@ -166,8 +171,7 @@
     if (!noteLink.hidden) noteLink.href = current.noteUrl;
     byId('reveal').hidden = revealed;
     byId('grades').hidden = !revealed;
-    const number = current.number ? ` · 知识点 ${current.number}` : '';
-    byId('source').textContent = `${deck.source} · 印刷页 ${current.page}${number}`;
+    byId('source').textContent = sourceLabel(current);
     const previous = progress[current.id];
     const days = goodInterval(previous);
     byId('good-label').textContent = previous?.due > today
@@ -245,6 +249,128 @@
     focusCurrent();
   }
 
+  function sourceLabel(card) {
+    const number = card.number ? ` · 知识点 ${card.number}` : '';
+    return `${decks[card.deck].source} · 印刷页 ${card.page}${number}`;
+  }
+
+  function appendText(parent, tag, text, className) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) element.className = className;
+    parent.append(element);
+    return element;
+  }
+
+  function searchText(text) {
+    return text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  }
+
+  function buildKnowledgeEntries() {
+    const entries = new Map();
+    for (const card of cards) {
+      const id = card.number ? `handbook:${card.number}` : card.id;
+      if (!entries.has(id)) {
+        entries.set(id, { deck: card.deck, group: card.group, title: card.question, cards: [] });
+      }
+      const entry = entries.get(id);
+      entry.cards.push(card);
+      if (card.number && card.kind === 'source') entry.title = `${card.number} · ${card.topic}`;
+    }
+    for (const entry of entries.values()) {
+      entry.keywords = searchText([entry.title, entry.group, decks[entry.deck].title,
+        ...entry.cards.flatMap((card) => [card.topic, card.question, card.answer, card.note ?? '']),
+      ].join(''));
+    }
+    return [...entries.values()];
+  }
+
+  const knowledgeEntries = buildKnowledgeEntries();
+
+  function rebuildKnowledgeGroups() {
+    const groups = new Set(knowledgeEntries
+      .filter((entry) => knowledgeDeck.value === 'all' || entry.deck === knowledgeDeck.value)
+      .map((entry) => entry.group));
+    const previous = knowledgeGroup.value;
+    knowledgeGroup.replaceChildren(new Option('全部章节', 'all'),
+      ...[...groups].map((group) => new Option(group, group)));
+    knowledgeGroup.value = groups.has(previous) ? previous : 'all';
+  }
+
+  function appendKnowledgeAnswer(parent, card, showQuestion) {
+    const block = document.createElement('div');
+    block.className = 'knowledge-answer';
+    if (showQuestion) appendText(block, 'h3', card.question);
+    if (card.note) {
+      const note = appendText(block, 'p', card.note, 'source-note');
+      if (card.noteUrl) {
+        note.append(' ');
+        const link = appendText(note, 'a', '查看官方来源');
+        link.href = card.noteUrl;
+        link.target = '_blank';
+        link.rel = 'noopener';
+      }
+    }
+    appendText(block, 'p', card.answer, 'knowledge-text');
+    appendText(block, 'p', sourceLabel(card), 'source');
+    parent.append(block);
+  }
+
+  function renderKnowledge() {
+    const terms = knowledgeSearch.value.trim().split(/\s+/).filter(Boolean).map(searchText);
+    const deck = knowledgeDeck.value;
+    const group = knowledgeGroup.value;
+    const matches = knowledgeEntries.filter((entry) =>
+      (deck === 'all' || entry.deck === deck) &&
+      (group === 'all' || entry.group === group) &&
+      terms.every((term) => entry.keywords.includes(term)),
+    );
+    const count = matches.reduce((sum, entry) => sum + entry.cards.length, 0);
+    byId('knowledge-count').textContent = `共 ${matches.length} 项 · ${count} 张卡`;
+
+    const list = document.createDocumentFragment();
+    let sectionKey;
+    let section;
+    for (const entry of matches) {
+      const key = `${entry.deck}:${entry.group}`;
+      if (key !== sectionKey) {
+        sectionKey = key;
+        section = document.createElement('section');
+        section.className = 'knowledge-section';
+        appendText(section, 'h2', `${decks[entry.deck].title} · ${entry.group}`);
+        list.append(section);
+      }
+      const detail = document.createElement('details');
+      detail.className = 'knowledge-entry';
+      const label = appendText(detail, 'summary', '');
+      appendText(label, 'span', entry.title);
+      detail.addEventListener('toggle', () => {
+        if (!detail.open || detail.childElementCount > 1) return;
+        for (const card of entry.cards) appendKnowledgeAnswer(detail, card, entry.cards.length > 1);
+      });
+      section.append(detail);
+    }
+    if (!matches.length) appendText(list, 'p', '没有找到匹配的知识点。试试其他关键词或切换章节。', 'knowledge-empty');
+    knowledgeList.replaceChildren(list);
+  }
+
+  function showView(focusHeading = false) {
+    const showKnowledge = location.hash === '#knowledge';
+    byId('study-view').hidden = showKnowledge;
+    knowledgeView.hidden = !showKnowledge;
+    for (const [id, current] of [['study-nav', !showKnowledge], ['knowledge-nav', showKnowledge]]) {
+      const link = byId(id);
+      if (current) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    if (showKnowledge && !knowledgeList.childElementCount) renderKnowledge();
+    if (focusHeading) {
+      window.scrollTo(0, 0);
+      const heading = byId(showKnowledge ? 'knowledge-title' : 'deck-title');
+      heading.focus({ preventScroll: true });
+    }
+  }
+
   for (const deck of Object.keys(decks)) {
     byId(`${deck}-count`).textContent = cards.filter((card) => card.deck === deck).length;
   }
@@ -274,7 +400,7 @@
   }
   byId('empty-action').addEventListener('click', () => setMode(byId('empty-action').dataset.nextMode));
   document.addEventListener('keydown', (event) => {
-    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
+    if (!knowledgeView.hidden || event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
         installHelp.open || event.target.closest('select, input, textarea, [contenteditable]') || !queue.length) return;
     if (event.code === 'Space' && !revealed && !event.target.closest('button')) {
       event.preventDefault();
@@ -314,6 +440,19 @@
     }, { once: true });
   }
 
+  knowledgeDeck.addEventListener('change', () => {
+    rebuildKnowledgeGroups();
+    renderKnowledge();
+  });
+  knowledgeGroup.addEventListener('change', renderKnowledge);
+  knowledgeSearch.addEventListener('input', (event) => {
+    if (!event.isComposing) renderKnowledge();
+  });
+  knowledgeSearch.addEventListener('compositionend', renderKnowledge);
+  window.addEventListener('hashchange', () => showView(true));
+
   rebuildGroups();
   startRound();
+  rebuildKnowledgeGroups();
+  showView();
 })();

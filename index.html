@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script defer src="cards.js?v=3"></script>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <header class="top">
@@ -21,9 +21,13 @@
       <span class="brand">考研政治 <span>背诵卡</span></span>
       <button class="install-button" id="install" type="button" hidden>安装到主屏幕</button>
     </div>
+    <nav class="view-nav" aria-label="学习方式">
+      <a id="study-nav" href="#study" aria-current="page">背诵</a>
+      <a id="knowledge-nav" href="#knowledge">知识点</a>
+    </nav>
   </header>
 
-  <main class="workspace">
+  <main class="workspace" id="study-view">
     <aside class="sidebar" aria-label="资料与练习范围">
       <h2 class="sidebar-heading">背诵资料</h2>
       <div id="deck-switch" class="decks" role="group" aria-label="选择资料">
@@ -56,7 +60,7 @@
 
     <section class="study" aria-labelledby="deck-title">
       <div class="study-heading">
-        <div><h1 id="deck-title"></h1><p id="deck-description"></p></div>
+        <div><h1 id="deck-title" tabindex="-1"></h1><p id="deck-description"></p></div>
         <span id="round-count" class="round-count"></span>
       </div>
       <div id="progress-area" class="progress-area">
@@ -91,6 +95,28 @@
         </div>
       </div>
     </section>
+  </main>
+
+  <main class="knowledge" id="knowledge-view" aria-labelledby="knowledge-title" hidden>
+    <h1 id="knowledge-title" tabindex="-1">全部知识点</h1>
+    <div class="knowledge-filters">
+      <label for="knowledge-search">搜索知识点</label>
+      <input id="knowledge-search" type="search" placeholder="例如：长征、剩余价值" autocomplete="off">
+      <div class="select-wrap">
+        <label class="visually-hidden" for="knowledge-deck">资料</label>
+        <select id="knowledge-deck">
+          <option value="all">全部资料</option>
+          <option value="handbook">知识点手册</option>
+          <option value="predictions">政治押题课</option>
+        </select>
+      </div>
+      <div class="select-wrap">
+        <label class="visually-hidden" for="knowledge-group">章节</label>
+        <select id="knowledge-group"></select>
+      </div>
+    </div>
+    <p id="knowledge-count" class="knowledge-count" role="status"></p>
+    <div id="knowledge-list"></div>
   </main>
 
   <dialog id="install-help" aria-labelledby="install-title">
