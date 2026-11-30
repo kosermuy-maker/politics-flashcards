@@ -115,10 +115,14 @@
       (Boolean(scope) && predictionCards.get(card.id)?.scope === scope);
   }
 
+  function outlineOrder(card) {
+    return predictionCards.get(card.id)?.order ?? Number.MAX_SAFE_INTEGER;
+  }
+
   function inGroup() {
     const pool = inDeck().filter((card) => matchesScope(card, selection.group));
-    if (selection.group.startsWith('topic:')) {
-      pool.sort((a, b) => predictionCards.get(a.id).order - predictionCards.get(b.id).order);
+    if (selection.deck === 'predictions') {
+      pool.sort((a, b) => outlineOrder(a) - outlineOrder(b) || a.id.localeCompare(b.id));
     }
     return pool;
   }
@@ -232,7 +236,14 @@
       return;
     }
     const classification = predictionCards.get(current.id);
-    byId('topic').textContent = `${current.group} · ${classification?.topic ?? current.topic}`;
+    const topicEl = byId('topic');
+    topicEl.replaceChildren();
+    if (classification) {
+      appendText(topicEl, 'span', current.group, 'topic-q');
+      appendText(topicEl, 'span', classification.topic, 'topic-theme');
+    } else {
+      topicEl.textContent = current.topic;
+    }
     const isExpanded = current.kind === 'source';
     byId('face').textContent = (isExpanded ? '补全 · ' : '') + (revealed ? '背面' : '正面');
     byId('flashcard').dataset.face = revealed ? 'answer' : 'question';
@@ -468,24 +479,73 @@
     parent.append(block);
   }
 
+  function appendKnowledgeEntry(parent, entry) {
+    const detail = document.createElement('details');
+    detail.className = 'knowledge-entry';
+    const label = appendText(detail, 'summary', '');
+    const classification = entry.classification;
+    if (classification) {
+      const card = entry.cards[0];
+      appendText(label, 'span', card?.kind === 'source' ? '补全' : '主卡', 'card-kind');
+    }
+    const title = appendText(label, 'span', '', 'knowledge-prompt-title');
+    appendText(title, 'span', entry.title);
+    detail.addEventListener('toggle', () => {
+      if (!detail.open || detail.childElementCount > 1) return;
+      if (entry.hint) {
+        const hint = document.createElement('div');
+        hint.className = 'memory-hint knowledge-hint';
+        appendText(hint, 'strong', '记忆提示');
+        appendText(hint, 'p', entry.hint);
+        detail.append(hint);
+      }
+      for (const card of entry.cards) appendKnowledgeAnswer(detail, card, entry.cards.length > 1);
+    });
+    parent.append(detail);
+    return detail;
+  }
+
   function renderKnowledge() {
     const terms = knowledgeSearch.value.trim().split(/\s+/).filter(Boolean).map(searchText);
     const deck = knowledgeDeck.value;
     const group = knowledgeGroup.value;
-    byId('knowledge-title').textContent = deck === 'predictions' ? '押题课题型目录' : '全部知识点';
+    const predictionDirectory = location.hash === '#predictions' || deck === 'predictions';
+    byId('knowledge-title').textContent = predictionDirectory && deck !== 'handbook'
+      ? '押题课题型目录'
+      : '全部知识点';
     const matches = knowledgeEntries.filter((entry) =>
       (deck === 'all' || entry.deck === deck) &&
       matchesScope(entry.cards[0], group) &&
       terms.every((term) => entry.keywords.includes(term)),
     );
     const count = matches.reduce((sum, entry) => sum + entry.cards.length, 0);
-    byId('knowledge-count').textContent = `共 ${matches.length} 项 · ${count} 张卡`;
+    if (matches.length && matches.every((entry) => entry.classification)) {
+      const principles = new Set(matches.filter((entry) => entry.classification)
+        .map((entry) => `${entry.classification.scope}::${entry.classification.focus}`)).size;
+      byId('knowledge-count').textContent = `共 ${matches.length} 张卡 · ${principles} 条对应原理或要点`;
+    } else {
+      byId('knowledge-count').textContent = `共 ${matches.length} 项 · ${count} 张卡`;
+    }
+
+    const themeStats = new Map();
+    for (const entry of matches) {
+      const classification = entry.classification;
+      if (!classification) continue;
+      if (!themeStats.has(classification.scope)) {
+        themeStats.set(classification.scope, { principles: new Set(), cards: 0, label: classification.label });
+      }
+      const stats = themeStats.get(classification.scope);
+      stats.principles.add(classification.focus);
+      stats.cards += entry.cards.length;
+    }
 
     const list = document.createDocumentFragment();
     let sectionKey;
     let section;
     let theme;
     let themeScope;
+    let principleKey;
+    let principleBlock;
     for (const entry of matches) {
       const key = `${entry.deck}:${entry.group}`;
       if (key !== sectionKey) {
@@ -493,12 +553,22 @@
         section = document.createElement('section');
         section.className = 'knowledge-section';
         const questionSection = predictionSections.get(entry.group);
-        appendText(section, 'h2', questionSection
-          ? `${entry.group} · ${questionSection.subject}`
-          : `${decks[entry.deck].title} · ${entry.group}`);
+        if (questionSection) {
+          section.classList.add('prediction-section');
+          const heading = document.createElement('header');
+          heading.className = 'prediction-section-head';
+          appendText(heading, 'h2', entry.group);
+          appendText(heading, 'p', questionSection.subject, 'prediction-section-subject');
+          const organize = questionSection.label ? `按${questionSection.label}整理` : '';
+          if (organize) appendText(heading, 'p', organize, 'prediction-section-label');
+          section.append(heading);
+        } else {
+          appendText(section, 'h2', `${decks[entry.deck].title} · ${entry.group}`);
+        }
         list.append(section);
         themeScope = undefined;
         theme = section;
+        principleKey = undefined;
       }
       const classification = entry.classification;
       if (classification && classification.scope !== themeScope) {
@@ -506,31 +576,32 @@
         theme = document.createElement('details');
         theme.className = 'knowledge-theme';
         theme.open = terms.length > 0 || group === themeScope;
-        appendText(theme, 'summary', classification.topic);
-        section.append(theme);
-      }
-      const detail = document.createElement('details');
-      detail.className = 'knowledge-entry';
-      const label = appendText(detail, 'summary', '');
-      const title = appendText(label, 'span', '', 'knowledge-prompt-title');
-      appendText(title, 'span', entry.title);
-      if (classification) {
-        const focus = appendText(title, 'span', '', 'knowledge-prompt-focus');
-        appendText(focus, 'strong', classification.label);
-        appendText(focus, 'span', classification.focus);
-      }
-      detail.addEventListener('toggle', () => {
-        if (!detail.open || detail.childElementCount > 1) return;
-        if (entry.hint) {
-          const hint = document.createElement('div');
-          hint.className = 'memory-hint knowledge-hint';
-          appendText(hint, 'strong', '记忆提示');
-          appendText(hint, 'p', entry.hint);
-          detail.append(hint);
+        const summary = appendText(theme, 'summary', '');
+        const stats = themeStats.get(classification.scope);
+        appendText(summary, 'span', classification.topic, 'theme-name');
+        if (stats) {
+          appendText(summary, 'span',
+            `${stats.principles.size} 条${stats.label} · ${stats.cards} 张`,
+            'theme-count');
         }
-        for (const card of entry.cards) appendKnowledgeAnswer(detail, card, entry.cards.length > 1);
-      });
-      theme.append(detail);
+        section.append(theme);
+        principleKey = undefined;
+      }
+      if (classification) {
+        const currentPrinciple = `${classification.scope}::${classification.label}::${classification.focus}`;
+        if (currentPrinciple !== principleKey) {
+          principleKey = currentPrinciple;
+          principleBlock = document.createElement('div');
+          principleBlock.className = 'principle-block';
+          const head = appendText(principleBlock, 'p', '', 'principle-head');
+          appendText(head, 'strong', classification.label);
+          appendText(head, 'span', classification.focus);
+          theme.append(principleBlock);
+        }
+        appendKnowledgeEntry(principleBlock, entry);
+      } else {
+        appendKnowledgeEntry(theme === section ? section : theme, entry);
+      }
     }
     if (!matches.length) appendText(list, 'p', '没有找到匹配的知识点。试试其他关键词或切换章节。', 'knowledge-empty');
     knowledgeList.replaceChildren(list);
@@ -549,10 +620,8 @@
     if (predictionDirectory) {
       knowledgeDeck.value = 'predictions';
       rebuildKnowledgeGroups();
-      renderKnowledge();
-    } else if (showKnowledge && !knowledgeList.childElementCount) {
-      renderKnowledge();
     }
+    if (showKnowledge) renderKnowledge();
     if (focusHeading) {
       window.scrollTo(0, 0);
       const heading = byId(showKnowledge ? 'knowledge-title' : 'deck-title');

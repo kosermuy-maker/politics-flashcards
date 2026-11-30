@@ -9,6 +9,7 @@
   --green: #17513a;
   --line: #dde5d9;
   --surface: #ecf1e8;
+  --light-green: #e8f2e7;
   --gutter: clamp(1rem, 4vw, 3rem);
   --left: max(var(--gutter), env(safe-area-inset-left));
   --right: max(var(--gutter), env(safe-area-inset-right));
@@ -484,3 +485,78 @@ dialog .primary { width: 100%; }
   text-decoration: none;
 }
 .directory-link:focus-visible { outline: 3px solid #397a58; outline-offset: 2px; }
+
+#topic { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; background: none; padding: 0; }
+#topic .topic-q, #topic .topic-theme {
+  padding: .22rem .55rem;
+  border-radius: .4rem;
+  overflow-wrap: anywhere;
+}
+#topic .topic-q { background: var(--green); color: #fff; font-weight: 700; }
+#topic .topic-theme { background: #e8f2e7; color: var(--green); }
+
+.prediction-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .35rem .75rem;
+  margin: 0 0 .7rem;
+  padding-bottom: .55rem;
+  border-bottom: 1px solid var(--line);
+}
+.prediction-section-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--green);
+}
+.prediction-section-subject { margin: 0; color: var(--ink); font-weight: 650; }
+.prediction-section-label { margin: 0; color: var(--muted); font-size: .8125rem; }
+.knowledge-theme > summary { gap: .5rem; }
+.knowledge-theme .theme-name { min-width: 0; overflow-wrap: anywhere; }
+.knowledge-theme .theme-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: .8125rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.principle-block {
+  margin: .15rem .5rem .55rem;
+  padding: .15rem 0 .15rem;
+  border-radius: .7rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.principle-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .55rem;
+  margin: 0;
+  padding: .55rem .7rem .35rem;
+  color: var(--green);
+  font-size: .875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.principle-head strong {
+  flex: none;
+  padding: .08rem .4rem;
+  border-radius: .35rem;
+  background: var(--light-green);
+  font-weight: 750;
+}
+.principle-block .knowledge-entry {
+  margin: .25rem .4rem;
+  border-color: #e3ebe0;
+}
+.principle-block .knowledge-entry:last-child { margin-bottom: .45rem; }
+.card-kind {
+  flex: none;
+  padding: .08rem .4rem;
+  border-radius: .35rem;
+  background: var(--surface);
+  color: var(--green);
+  font-size: .75rem;
+  font-weight: 750;
+}
+.knowledge-entry .knowledge-prompt-title { flex: 1; min-width: 0; }
