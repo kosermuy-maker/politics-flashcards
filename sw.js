@@ -1,14 +1,14 @@
 const prefix = 'politics-flashcards-';
-const version = prefix + 'v11';
+const version = prefix + 'v12';
 const scope = new URL(self.registration.scope);
 const index = new URL('index.html', scope).href;
 const assets = [
-  'style.css?v=11',
-  'app.js?v=11',
+  'style.css?v=12',
+  'app.js?v=12',
   'cards.js?v=7',
   'memory.js?v=5',
   'predictions.js?v=8',
-  'last-battle.js?v=11',
+  'last-battle.js?v=12',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',

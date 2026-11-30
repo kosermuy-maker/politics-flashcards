@@ -300,6 +300,9 @@
     pointList.replaceChildren();
     nextPoint.hidden = true;
     if (!pointList.hidden) appendNextPoint(pointList, nextPoint, points);
+    const context = byId('study-source-context');
+    context.replaceChildren();
+    if (revealed) appendSourceContext(context, current);
     byId('answer-content').hidden = !revealed;
     byId('study-focus').hidden = !revealed || !classification;
     byId('study-focus-label').textContent = revealed ? classification?.label ?? '' : '';
@@ -449,6 +452,15 @@
     return card?.deck === 'lastBattle' ? card.answer.split('\n') : null;
   }
 
+  function appendSourceContext(parent, card) {
+    if (!card.sourceContext) return;
+    const context = document.createElement('details');
+    context.className = 'source-context';
+    appendText(context, 'summary', '资料补充说明');
+    appendText(context, 'p', card.sourceContext, 'knowledge-text');
+    parent.append(context);
+  }
+
   function appendNextPoint(list, button, points) {
     const index = list.childElementCount;
     if (index >= points.length) return;
@@ -516,7 +528,7 @@
       entry.keywords = searchText([entry.title, entry.group, decks[entry.deck].title, entry.hint ?? '',
         predictionSections.get(entry.group)?.subject ?? '', entry.classification?.topic ?? '',
         entry.classification?.focus ?? '',
-        ...entry.cards.flatMap((card) => [card.topic, card.question, card.answer, card.note ?? '',
+        ...entry.cards.flatMap((card) => [card.topic, card.question, card.answer, card.note ?? '', card.sourceContext ?? '',
           card.sourceIndex ? `专题 ${card.sourceIndex}` : '',
           ...(card.mistakes ?? []).flatMap((item) => [item.statement, item.correction]),
         ]),
@@ -564,6 +576,7 @@
     } else {
       appendText(block, 'p', card.answer, 'knowledge-text');
     }
+    appendSourceContext(block, card);
     if (card.mistakes?.length) {
       const mistakes = document.createElement('section');
       mistakes.className = 'mistake-section';
