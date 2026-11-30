@@ -382,3 +382,36 @@ dialog .primary { width: 100%; }
 .memory-hint strong { font-size: .875rem; }
 .memory-hint p { margin: .15rem 0 0; overflow-wrap: anywhere; }
 .knowledge-hint { margin: .8rem; }
+
+.mistake-section {
+  margin: .8rem 0 .5rem;
+  padding: .65rem .75rem;
+  border: 1px solid #eac2b9;
+  border-radius: .65rem;
+  background: #fff2ee;
+  overflow-wrap: anywhere;
+}
+.mistake-section .mistake-heading {
+  margin: 0 0 .4rem;
+  color: #8a342a;
+  font-size: .875rem;
+  font-weight: 750;
+}
+.mistake-item + .mistake-item {
+  margin-top: .7rem;
+  padding-top: .65rem;
+  border-top: 1px solid #eac2b9;
+}
+.mistake-item .mistake-statement {
+  margin: 0 0 .25rem;
+  color: #8a342a;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.mistake-item .mistake-correction { margin: 0; line-height: 1.55; }
+.knowledge-answer .knowledge-correct-label {
+  margin-bottom: .25rem;
+  color: var(--green);
+  font-size: .875rem;
+  font-weight: 750;
+}

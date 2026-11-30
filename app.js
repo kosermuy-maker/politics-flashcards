@@ -201,6 +201,12 @@
     byId('question').textContent = current.question;
     byId('answer').textContent = revealed ? current.answer : '';
     byId('answer-content').hidden = !revealed;
+    const mistakes = byId('study-mistakes');
+    const hasMistakes = Boolean(current.mistakes?.length);
+    byId('answer-heading').textContent = hasMistakes ? '正确要点' : '参考要点';
+    mistakes.hidden = !revealed || !hasMistakes;
+    mistakes.replaceChildren();
+    if (!mistakes.hidden) appendMistakes(mistakes, current.mistakes);
     const note = byId('source-note');
     const noteLink = byId('source-note-link');
     note.hidden = !revealed || !current.note;
@@ -331,6 +337,17 @@
     return element;
   }
 
+  function appendMistakes(parent, mistakes) {
+    appendText(parent, 'p', '易错辨析', 'mistake-heading');
+    for (const mistake of mistakes) {
+      const item = document.createElement('div');
+      item.className = 'mistake-item';
+      appendText(item, 'p', '错误说法：' + mistake.statement, 'mistake-statement');
+      appendText(item, 'p', '应这样记：' + mistake.correction, 'mistake-correction');
+      parent.append(item);
+    }
+  }
+
   function searchText(text) {
     return text.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   }
@@ -352,7 +369,9 @@
     }
     for (const entry of entries.values()) {
       entry.keywords = searchText([entry.title, entry.group, decks[entry.deck].title,
-        ...entry.cards.flatMap((card) => [card.topic, card.question, card.answer, card.note ?? '']),
+        ...entry.cards.flatMap((card) => [card.topic, card.question, card.answer, card.note ?? '',
+          ...(card.mistakes ?? []).flatMap((item) => [item.statement, item.correction]),
+        ]),
       ].join(''));
     }
     return [...entries.values()];
@@ -384,7 +403,15 @@
         link.rel = 'noopener';
       }
     }
+    if (card.mistakes?.length) appendText(block, 'p', '正确要点', 'knowledge-correct-label');
     appendText(block, 'p', card.answer, 'knowledge-text');
+    if (card.mistakes?.length) {
+      const mistakes = document.createElement('section');
+      mistakes.className = 'mistake-section';
+      mistakes.setAttribute('aria-label', '易错辨析');
+      appendMistakes(mistakes, card.mistakes);
+      block.append(mistakes);
+    }
     appendText(block, 'p', sourceLabel(card), 'source');
     parent.append(block);
   }
