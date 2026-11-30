@@ -10,11 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
   <script defer src="cards.js?v=7"></script>
   <script defer src="memory.js?v=5"></script>
   <script defer src="predictions.js?v=8"></script>
-  <script defer src="app.js?v=9"></script>
+  <script defer src="last-battle.js?v=10"></script>
+  <script defer src="app.js?v=10"></script>
 </head>
 <body>
   <header class="top">
@@ -43,6 +44,11 @@
           <span class="deck-title"><strong>政治押题课</strong><small>第 34–38 题答题要点</small></span>
           <span class="deck-count" id="predictions-count"></span>
         </button>
+        <button class="deck deck--wide" type="button" data-deck="lastBattle" aria-pressed="false">
+          <span class="deck-icon" aria-hidden="true">▣</span>
+          <span class="deck-title"><strong>最后的战役</strong><small>51 个考前专题与材料线索</small></span>
+          <span class="deck-count" id="lastBattle-count"></span>
+        </button>
       </div>
       <div class="filters">
         <label id="group-label" class="visually-hidden" for="group">练习范围</label>
@@ -65,7 +71,7 @@
         <div><h1 id="deck-title" tabindex="-1"></h1><p id="deck-description"></p></div>
         <div class="study-heading-actions">
           <span id="round-count" class="round-count"></span>
-          <a id="prediction-directory" class="directory-link" href="#predictions" hidden>题型目录</a>
+          <a id="deck-directory" class="directory-link" href="#predictions" hidden>题型目录</a>
         </div>
       </div>
       <div id="progress-area" class="progress-area">
@@ -122,6 +128,7 @@
           <option value="all">全部资料</option>
           <option value="handbook">知识点手册</option>
           <option value="predictions">政治押题课</option>
+          <option value="lastBattle">最后的战役</option>
         </select>
       </div>
       <div class="select-wrap">

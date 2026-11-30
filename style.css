@@ -560,3 +560,6 @@ dialog .primary { width: 100%; }
   font-weight: 750;
 }
 .knowledge-entry .knowledge-prompt-title { flex: 1; min-width: 0; }
+@media (max-width: 720px) {
+  .deck--wide { grid-column: 1 / -1; }
+}
