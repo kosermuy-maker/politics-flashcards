@@ -10,12 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
   <script defer src="cards.js?v=7"></script>
   <script defer src="memory.js?v=5"></script>
   <script defer src="predictions.js?v=8"></script>
-  <script defer src="last-battle.js?v=10"></script>
-  <script defer src="app.js?v=10"></script>
+  <script defer src="last-battle.js?v=11"></script>
+  <script defer src="app.js?v=11"></script>
 </head>
 <body>
   <header class="top">
@@ -60,7 +60,7 @@
         </div>
       </div>
       <dl class="stats" aria-label="学习进度">
-        <div><dt>待复习</dt><dd id="due-count">0</dd></div>
+        <div><dt id="due-label">待复习</dt><dd id="due-count">0</dd></div>
         <div><dt>未学习</dt><dd id="new-count">0</dd></div>
         <div><dt>已熟记</dt><dd id="known-count">0</dd></div>
       </dl>
@@ -90,6 +90,8 @@
           <h3 id="answer-heading" tabindex="-1">参考要点</h3>
           <p id="source-note" class="source-note" hidden><span id="source-note-text"></span> <a id="source-note-link" target="_blank" rel="noopener" hidden>查看官方来源</a></p>
           <p id="answer"></p>
+          <ol id="study-answer-points" class="answer-points" hidden></ol>
+          <button id="study-next-point" class="secondary next-point" type="button" hidden></button>
           <section id="study-mistakes" class="mistake-section" aria-label="易错辨析" hidden></section>
         </div>
         <footer id="source" class="source"></footer>
@@ -136,7 +138,13 @@
         <select id="knowledge-group"></select>
       </div>
     </div>
-    <p id="knowledge-count" class="knowledge-count" role="status"></p>
+    <div class="knowledge-meta">
+      <p id="knowledge-count" class="knowledge-count" role="status"></p>
+      <div id="battle-reader-actions" class="reader-actions" hidden>
+        <button id="battle-answer-toggle" class="directory-link" type="button" aria-controls="knowledge-list">收起条目</button>
+        <a id="battle-study-link" class="directory-link" href="#study">顺序刷</a>
+      </div>
+    </div>
     <div id="knowledge-list"></div>
   </main>
 

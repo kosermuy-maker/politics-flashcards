@@ -17,11 +17,12 @@
     },
     lastBattle: {
       title: '最后的战役',
-      description: '按原资料章节回忆 51 个考前专题。',
+      description: '按原资料顺序背诵 51 个专题。',
       source: '《27 最后的战役》',
       directory: '#last-battle',
-      directoryTitle: '最后的战役 · 专题目录',
-      directoryLink: '专题目录',
+      directoryTitle: '最后的战役 · 对照背',
+      directoryLink: '查找对照背',
+      orderedOnly: true,
     },
   };
 
@@ -58,6 +59,8 @@
   const knowledgeGroup = byId('knowledge-group');
   const knowledgeSearch = byId('knowledge-search');
   const knowledgeList = byId('knowledge-list');
+  const battleReaderActions = byId('battle-reader-actions');
+  const battleAnswerToggle = byId('battle-answer-toggle');
   const mobileLayout = window.matchMedia('(max-width: 720px)');
   const installButton = byId('install');
   const installHelp = byId('install-help');
@@ -71,7 +74,7 @@
   const savedDeck = Object.hasOwn(decks, progress.$deck) ? progress.$deck : 'handbook';
   const selection = {
     deck: savedDeck,
-    mode: modeButtons.some((button) => button.dataset.mode === progress.$mode) ? progress.$mode : 'daily',
+    mode: modeForDeck(savedDeck),
     group: 'all',
   };
   selection.group = savedGroup();
@@ -81,6 +84,12 @@
   let revealed = false;
   let hintVisible = false;
   let retried = new Set();
+  let battleAnswersOpen = true;
+
+  function modeForDeck(deck) {
+    if (decks[deck].orderedOnly) return 'ordered';
+    return modeButtons.some((button) => button.dataset.mode === progress.$mode) ? progress.$mode : 'daily';
+  }
 
   function loadProgress() {
     try {
@@ -212,9 +221,20 @@
   }
 
   function setMode(mode) {
+    if (decks[selection.deck].orderedOnly) return;
     selection.mode = mode;
     saveProgress({ $mode: mode });
     startRound(true);
+  }
+
+  function selectDeck(deck) {
+    if (selection.deck === deck) return;
+    selection.deck = deck;
+    selection.mode = modeForDeck(deck);
+    selection.group = savedGroup();
+    saveProgress({ $deck: deck });
+    rebuildGroups();
+    startRound();
   }
 
   function render() {
@@ -226,6 +246,7 @@
     deckButtons.forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.deck === selection.deck));
     });
+    byId('mode-switch').hidden = Boolean(deck.orderedOnly);
     modeButtons.forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.mode === selection.mode));
     });
@@ -237,7 +258,10 @@
       directory.href = deck.directory;
       directory.textContent = deck.directoryLink;
     }
-    byId('due-count').textContent = pool.filter((card) => isDue(card, today)).length;
+    byId('due-label').textContent = deck.orderedOnly ? '已学习' : '待复习';
+    byId('due-count').textContent = deck.orderedOnly
+      ? pool.filter((card) => progress[card.id]).length
+      : pool.filter((card) => isDue(card, today)).length;
     byId('new-count').textContent = pool.filter((card) => !progress[card.id]).length;
     byId('known-count').textContent = pool.filter((card) => (progress[card.id]?.streak ?? 0) >= 3).length;
     byId('round-count').textContent = selection.mode === 'ordered'
@@ -268,7 +292,14 @@
     byId('flashcard').dataset.face = revealed ? 'answer' : 'question';
     byId('tap-card').hidden = revealed;
     byId('question').textContent = current.question;
-    byId('answer').textContent = revealed ? current.answer : '';
+    const pointList = byId('study-answer-points');
+    const nextPoint = byId('study-next-point');
+    const points = battlePoints(current);
+    byId('answer').textContent = revealed && !points ? current.answer : '';
+    pointList.hidden = !revealed || !points;
+    pointList.replaceChildren();
+    nextPoint.hidden = true;
+    if (!pointList.hidden) appendNextPoint(pointList, nextPoint, points);
     byId('answer-content').hidden = !revealed;
     byId('study-focus').hidden = !revealed || !classification;
     byId('study-focus-label').textContent = revealed ? classification?.label ?? '' : '';
@@ -294,6 +325,7 @@
     hintToggle.textContent = hintVisible ? '收起提示' : '看提示';
     hintToggle.setAttribute('aria-expanded', String(hintVisible));
     byId('grades').hidden = !revealed;
+    byId('grades').dataset.orderedOnly = String(Boolean(deck.orderedOnly));
     byId('again-label').textContent = selection.mode === 'ordered' ? '加入难记' : '本轮重背';
     byId('source').textContent = sourceLabel(current);
     const previous = progress[current.id];
@@ -307,7 +339,9 @@
     const action = byId('empty-action');
     if (selection.mode === 'ordered') {
       byId('empty-title').textContent = '顺序刷已完成';
-      byId('empty-message').textContent = '这个范围已刷到最后一张。可以从头再刷，或切换到每日随机。';
+      byId('empty-message').textContent = decks[selection.deck].orderedOnly
+        ? '这个范围已刷完。可以从头再刷，或打开「查找对照背」。'
+        : '这个范围已刷到最后一张。可以从头再刷，或切换到每日随机。';
       action.textContent = '从头顺序刷';
       action.dataset.nextMode = 'restart-ordered';
       return;
@@ -386,7 +420,8 @@
     completed += 1;
     revealed = false;
     hintVisible = false;
-    const next = keepSchedule ? `这张卡下次复习日期仍为 ${previous.due}。`
+    const next = decks[selection.deck].orderedOnly ? '已记录掌握程度和顺序进度。'
+      : keepSchedule ? `这张卡下次复习日期仍为 ${previous.due}。`
       : repeat ? '这张卡会在本轮再出现一次。'
         : ordered && result === 'again' ? '已加入难记卡片。'
       : days === 0 ? '这张卡已加回今日待背。'
@@ -408,6 +443,32 @@
     if (className) element.className = className;
     parent.append(element);
     return element;
+  }
+
+  function battlePoints(card) {
+    return card?.deck === 'lastBattle' ? card.answer.split('\n') : null;
+  }
+
+  function appendNextPoint(list, button, points) {
+    const index = list.childElementCount;
+    if (index >= points.length) return;
+    const point = appendText(list, 'li', points[index]);
+    point.tabIndex = -1;
+    button.hidden = index + 1 >= points.length;
+    button.textContent = `看第 ${index + 2} 点 · 共 ${points.length} 点`;
+    return point;
+  }
+
+  function revealNextStudyPoint() {
+    const points = battlePoints(queue[0]);
+    if (!revealed || !points) return;
+    const point = appendNextPoint(byId('study-answer-points'), byId('study-next-point'), points);
+    if (!point) return;
+    point.focus({ preventScroll: true });
+    if (mobileLayout.matches &&
+        point.getBoundingClientRect().bottom >= byId('controls').getBoundingClientRect().top) {
+      point.scrollIntoView({ block: 'center' });
+    }
   }
 
   function appendMistakes(parent, mistakes) {
@@ -452,10 +513,11 @@
       if (card.number && card.kind === 'source') entry.title = `${card.number} · ${card.topic}`;
     }
     for (const entry of entries.values()) {
-      entry.keywords = searchText([entry.title, entry.group, decks[entry.deck].title,
+      entry.keywords = searchText([entry.title, entry.group, decks[entry.deck].title, entry.hint ?? '',
         predictionSections.get(entry.group)?.subject ?? '', entry.classification?.topic ?? '',
         entry.classification?.focus ?? '',
         ...entry.cards.flatMap((card) => [card.topic, card.question, card.answer, card.note ?? '',
+          card.sourceIndex ? `专题 ${card.sourceIndex}` : '',
           ...(card.mistakes ?? []).flatMap((item) => [item.statement, item.correction]),
         ]),
       ].join(''));
@@ -492,7 +554,16 @@
       }
     }
     if (card.mistakes?.length) appendText(block, 'p', '正确要点', 'knowledge-correct-label');
-    appendText(block, 'p', card.answer, 'knowledge-text');
+    const points = battlePoints(card);
+    if (points) {
+      const list = appendText(block, 'ol', '', 'answer-points');
+      const button = appendText(block, 'button', '', 'secondary next-point');
+      button.type = 'button';
+      appendNextPoint(list, button, points);
+      button.addEventListener('click', () => appendNextPoint(list, button, points)?.focus());
+    } else {
+      appendText(block, 'p', card.answer, 'knowledge-text');
+    }
     if (card.mistakes?.length) {
       const mistakes = document.createElement('section');
       mistakes.className = 'mistake-section';
@@ -504,7 +575,7 @@
     parent.append(block);
   }
 
-  function appendKnowledgeEntry(parent, entry) {
+  function appendKnowledgeEntry(parent, entry, openAnswer = false) {
     const detail = document.createElement('details');
     detail.className = 'knowledge-entry';
     const label = appendText(detail, 'summary', '');
@@ -515,7 +586,7 @@
     }
     const title = appendText(label, 'span', '', 'knowledge-prompt-title');
     appendText(title, 'span', entry.title);
-    detail.addEventListener('toggle', () => {
+    const fillAnswer = () => {
       if (!detail.open || detail.childElementCount > 1) return;
       if (entry.hint) {
         const hint = document.createElement('div');
@@ -525,7 +596,12 @@
         detail.append(hint);
       }
       for (const card of entry.cards) appendKnowledgeAnswer(detail, card, entry.cards.length > 1 || Boolean(card.title));
-    });
+    };
+    detail.addEventListener('toggle', fillAnswer);
+    if (openAnswer) {
+      detail.open = true;
+      fillAnswer();
+    }
     parent.append(detail);
     return detail;
   }
@@ -534,6 +610,9 @@
     const terms = knowledgeSearch.value.trim().split(/\s+/).filter(Boolean).map(searchText);
     const deck = knowledgeDeck.value;
     const group = knowledgeGroup.value;
+    const battleReader = deck === 'lastBattle';
+    battleReaderActions.hidden = !battleReader;
+    knowledgeSearch.placeholder = battleReader ? '搜专题编号、标题或关键词' : '例如：长征、剩余价值';
     byId('knowledge-title').textContent = decks[deck]?.directoryTitle ?? '全部知识点';
     const matches = knowledgeEntries.filter((entry) =>
       (deck === 'all' || entry.deck === deck) &&
@@ -541,6 +620,8 @@
       terms.every((term) => entry.keywords.includes(term)),
     );
     const count = matches.reduce((sum, entry) => sum + entry.cards.length, 0);
+    battleAnswerToggle.hidden = !matches.length;
+    battleAnswerToggle.textContent = battleAnswersOpen ? '收起条目' : '展开条目';
     if (matches.length && matches.every((entry) => entry.classification)) {
       const principles = new Set(matches.filter((entry) => entry.classification)
         .map((entry) => `${entry.classification.scope}::${entry.classification.focus}`)).size;
@@ -622,7 +703,7 @@
         }
         appendKnowledgeEntry(principleBlock, entry);
       } else {
-        appendKnowledgeEntry(theme === section ? section : theme, entry);
+        appendKnowledgeEntry(theme === section ? section : theme, entry, battleReader && battleAnswersOpen);
       }
     }
     if (!matches.length) appendText(list, 'p', '没有找到匹配的知识点。试试其他关键词或切换章节。', 'knowledge-empty');
@@ -640,6 +721,7 @@
       else link.removeAttribute('aria-current');
     }
     if (directoryDeck) {
+      if (directoryDeck === 'lastBattle' && knowledgeDeck.value !== directoryDeck) knowledgeSearch.value = '';
       knowledgeDeck.value = directoryDeck;
       rebuildKnowledgeGroups();
     }
@@ -655,14 +737,7 @@
     byId(`${deck}-count`).textContent = cards.filter((card) => card.deck === deck).length;
   }
   for (const button of deckButtons) {
-    button.addEventListener('click', () => {
-      if (selection.deck === button.dataset.deck) return;
-      selection.deck = button.dataset.deck;
-      selection.group = savedGroup();
-      saveProgress({ $deck: selection.deck });
-      rebuildGroups();
-      startRound();
-    });
+    button.addEventListener('click', () => selectDeck(button.dataset.deck));
   }
   for (const button of modeButtons) {
     button.addEventListener('click', () => {
@@ -675,6 +750,7 @@
     startRound();
   });
   byId('hint-toggle').addEventListener('click', toggleHint);
+  byId('study-next-point').addEventListener('click', revealNextStudyPoint);
   byId('reveal').addEventListener('click', reveal);
   byId('tap-card').addEventListener('click', reveal);
   for (const button of gradeButtons) {
@@ -695,6 +771,10 @@
     if (event.code === 'Space' && !revealed && !event.target.closest('button')) {
       event.preventDefault();
       reveal();
+    }
+    if (event.code === 'Space' && revealed && !byId('study-next-point').hidden && !event.target.closest('button')) {
+      event.preventDefault();
+      revealNextStudyPoint();
     }
     if (revealed && /^[1-3]$/.test(event.key)) {
       event.preventDefault();
@@ -735,6 +815,11 @@
     renderKnowledge();
   });
   knowledgeGroup.addEventListener('change', renderKnowledge);
+  battleAnswerToggle.addEventListener('click', () => {
+    battleAnswersOpen = !battleAnswersOpen;
+    renderKnowledge();
+  });
+  byId('battle-study-link').addEventListener('click', () => selectDeck('lastBattle'));
   knowledgeSearch.addEventListener('input', (event) => {
     if (!event.isComposing) renderKnowledge();
   });

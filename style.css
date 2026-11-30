@@ -184,6 +184,11 @@ progress::-moz-progress-bar { background: #367953; border-radius: 1rem; }
 .answer-content { border-top: 1px solid var(--line); padding-top: .9rem; }
 .answer-content h3 { margin: 0 0 .32rem; font-size: .875rem; color: var(--green); }
 .answer-content p { margin: 0 0 .9rem; line-height: 1.75; white-space: pre-line; overflow-wrap: anywhere; }
+#answer:empty { display: none; }
+.answer-points { margin: .35rem 0 .75rem; padding-inline-start: 1.65rem; line-height: 1.75; overflow-wrap: anywhere; }
+.answer-points li + li { margin-top: .4rem; }
+.answer-points li::marker { color: var(--green); font-weight: 700; }
+.next-point { margin-bottom: .5rem; }
 .answer-content .source-note { padding: .65rem .75rem; border-radius: .55rem; background: #f5f4e9; color: #5d552b; font-size: .875rem; }
 .source-note a { color: #17513a; text-underline-offset: .18em; }
 .source-note a:focus-visible { outline: 2px solid #397a58; outline-offset: 3px; }
@@ -215,6 +220,7 @@ kbd { display: inline-block; font: inherit; font-size: .75rem; border: 1px solid
 .grades button[data-grade="hard"] { color: #715219; background: #faf1db; border-color: #eddcb1; }
 .grades button[data-grade="good"] { color: var(--green); background: #e1efdf; border-color: #bed5be; }
 .grades small { display: block; font-size: .8125rem; margin-top: .12rem; }
+.grades[data-ordered-only="true"] small { display: none; }
 .primary:active, .grades button:active, .deck:active { filter: brightness(.94); }
 .empty { justify-content: center; align-items: start; }
 .empty h2 { margin: 0; font-size: 1.45rem; }
@@ -310,7 +316,9 @@ dialog .primary { width: 100%; }
   color: var(--ink);
   font: inherit;
 }
-.knowledge-count { margin: .7rem 0 1rem; color: var(--muted); font-size: .875rem; }
+.knowledge-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .65rem; margin: .7rem 0 1rem; }
+.knowledge-count { margin: 0; color: var(--muted); font-size: .875rem; }
+.reader-actions { display: flex; gap: .45rem; }
 .knowledge-section + .knowledge-section { margin-top: 1.45rem; }
 .knowledge-section > h2 { margin: 0 0 .5rem; color: var(--green); font-size: .95rem; }
 .knowledge-entry {
@@ -484,6 +492,7 @@ dialog .primary { width: 100%; }
   font-weight: 650;
   text-decoration: none;
 }
+.reader-actions button { border: 0; }
 .directory-link:focus-visible { outline: 3px solid #397a58; outline-offset: 2px; }
 
 #topic { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; background: none; padding: 0; }
