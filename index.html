@@ -10,10 +10,11 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <script defer src="cards.js?v=7"></script>
   <script defer src="memory.js?v=5"></script>
-  <script defer src="app.js?v=7"></script>
+  <script defer src="predictions.js?v=8"></script>
+  <script defer src="app.js?v=8"></script>
 </head>
 <body>
   <header class="top">
@@ -44,7 +45,7 @@
         </button>
       </div>
       <div class="filters">
-        <label class="visually-hidden" for="group">练习范围</label>
+        <label id="group-label" class="visually-hidden" for="group">练习范围</label>
         <div class="select-wrap"><select id="group"></select></div>
         <div id="mode-switch" class="modes" role="group" aria-label="练习模式">
           <button type="button" data-mode="daily" aria-pressed="true">每日随机</button>
@@ -62,7 +63,10 @@
     <section class="study" aria-labelledby="deck-title">
       <div class="study-heading">
         <div><h1 id="deck-title" tabindex="-1"></h1><p id="deck-description"></p></div>
-        <span id="round-count" class="round-count"></span>
+        <div class="study-heading-actions">
+          <span id="round-count" class="round-count"></span>
+          <a id="prediction-directory" class="directory-link" href="#predictions" hidden>题型目录</a>
+        </div>
       </div>
       <div id="progress-area" class="progress-area">
         <progress id="progress" aria-label="本轮卡片进度" value="0" max="1"></progress>
@@ -76,6 +80,7 @@
           <p id="study-hint-text"></p>
         </div>
         <div id="answer-content" class="answer-content" hidden>
+          <p id="study-focus" class="prediction-focus" hidden><strong id="study-focus-label"></strong> <span id="study-focus-text"></span></p>
           <h3 id="answer-heading" tabindex="-1">参考要点</h3>
           <p id="source-note" class="source-note" hidden><span id="source-note-text"></span> <a id="source-note-link" target="_blank" rel="noopener" hidden>查看官方来源</a></p>
           <p id="answer"></p>
@@ -120,7 +125,7 @@
         </select>
       </div>
       <div class="select-wrap">
-        <label class="visually-hidden" for="knowledge-group">章节</label>
+        <label id="knowledge-group-label" class="visually-hidden" for="knowledge-group">章节</label>
         <select id="knowledge-group"></select>
       </div>
     </div>

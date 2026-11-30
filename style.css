@@ -415,3 +415,72 @@ dialog .primary { width: 100%; }
   font-size: .875rem;
   font-weight: 750;
 }
+
+.knowledge-theme {
+  margin-block: .45rem;
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  background: var(--surface);
+}
+.knowledge-theme > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: .6rem .8rem;
+  border-radius: .85rem;
+  list-style: none;
+  color: var(--green);
+  cursor: pointer;
+  font-weight: 750;
+}
+.knowledge-theme > summary::-webkit-details-marker { display: none; }
+.knowledge-theme > summary::after {
+  content: "";
+  width: .46rem;
+  height: .46rem;
+  margin: 0 .2rem .2rem .65rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  flex: none;
+  transform: rotate(45deg);
+}
+.knowledge-theme[open] > summary::after { margin-bottom: -.2rem; transform: rotate(225deg); }
+.knowledge-theme > .knowledge-entry { margin-inline: .45rem; }
+.knowledge-theme > .knowledge-entry:last-child { margin-bottom: .45rem; }
+.knowledge-prompt-title { display: grid; gap: .3rem; min-width: 0; }
+.knowledge-prompt-focus {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .5rem;
+  row-gap: .15rem;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 400;
+}
+.knowledge-prompt-focus strong { flex: none; color: var(--green); font-weight: 650; }
+.answer-content .prediction-focus {
+  margin: 0 0 .75rem;
+  padding: .55rem .65rem;
+  border-radius: .55rem;
+  background: var(--light-green);
+  color: var(--green);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.prediction-focus strong { margin-right: .3rem; }
+
+.study-heading-actions { flex: none; display: flex; align-items: center; gap: .7rem; }
+.directory-link {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: .35rem .65rem;
+  border-radius: .65rem;
+  background: var(--surface);
+  color: var(--green);
+  font-size: .875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.directory-link:focus-visible { outline: 3px solid #397a58; outline-offset: 2px; }

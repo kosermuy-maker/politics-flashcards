@@ -16,6 +16,23 @@
 
   const cards = window.studyCards;
   const memory = window.studyMemory ?? {};
+  const predictionSections = new Map((window.predictionOutline ?? []).map((section) => [section.group, section]));
+  const predictionCards = new Map();
+  for (const section of predictionSections.values()) {
+    for (const topic of section.topics) {
+      for (const [focus, ...ids] of topic.prompts) {
+        for (const id of ids) {
+          predictionCards.set(id, {
+            scope: `topic:${topic.id}`,
+            topic: topic.name,
+            label: topic.label ?? section.label,
+            focus,
+            order: predictionCards.size,
+          });
+        }
+      }
+    }
+  }
   const key = 'politics-flashcards.progress.v1';
   const intervals = [1, 3, 7, 14, 30];
   const dailyNewLimit = 15;
@@ -92,14 +109,23 @@
     return cards.filter((card) => card.deck === selection.deck);
   }
 
+  function matchesScope(card, scope) {
+    return scope === 'all' || card.group === scope ||
+      (scope === 'expanded' && card.kind === 'source') ||
+      (Boolean(scope) && predictionCards.get(card.id)?.scope === scope);
+  }
+
   function inGroup() {
-    if (selection.group === 'expanded') return inDeck().filter((card) => card.kind === 'source');
-    return inDeck().filter((card) => selection.group === 'all' || card.group === selection.group);
+    const pool = inDeck().filter((card) => matchesScope(card, selection.group));
+    if (selection.group.startsWith('topic:')) {
+      pool.sort((a, b) => predictionCards.get(a.id).order - predictionCards.get(b.id).order);
+    }
+    return pool;
   }
 
   function savedGroup() {
     const group = progress[`$group:${selection.deck}`];
-    return group === 'expanded' || inDeck().some((card) => card.group === group) ? group : 'all';
+    return group === 'expanded' || inDeck().some((card) => matchesScope(card, group)) ? group : 'all';
   }
 
   function orderKey() {
@@ -119,13 +145,24 @@
     return progress[card.id] && progress[card.id].due <= today;
   }
 
+  function scopeOptions(pool) {
+    const groups = [...new Set(pool.map((card) => card.group))];
+    return groups.map((group) => {
+      const section = predictionSections.get(group);
+      if (!section) return new Option(group, group);
+      const options = document.createElement('optgroup');
+      options.label = `${group} · ${section.subject}`;
+      options.append(new Option(`${group} · 全部主题`, group),
+        ...section.topics.map((topic) => new Option(topic.name, `topic:${topic.id}`)));
+      return options;
+    });
+  }
+
   function rebuildGroups() {
-    const groups = [...new Set(inDeck().map((card) => card.group))];
-    groupSelect.replaceChildren(
-      new Option('全部章节', 'all'),
-      new Option('仅看补全卡', 'expanded'),
-      ...groups.map((group) => new Option(group, group)),
-    );
+    const allLabel = selection.deck === 'predictions' ? '全部题号' : '全部章节';
+    byId('group-label').textContent = selection.deck === 'predictions' ? '题号或专题' : '练习范围';
+    groupSelect.replaceChildren(new Option(allLabel, 'all'),
+      new Option('仅看补全卡', 'expanded'), ...scopeOptions(inDeck()));
     groupSelect.value = selection.group;
   }
 
@@ -176,6 +213,7 @@
     });
     byId('deck-title').textContent = deck.title;
     byId('deck-description').textContent = deck.description;
+    byId('prediction-directory').hidden = selection.deck !== 'predictions';
     byId('due-count').textContent = pool.filter((card) => isDue(card, today)).length;
     byId('new-count').textContent = pool.filter((card) => !progress[card.id]).length;
     byId('known-count').textContent = pool.filter((card) => (progress[card.id]?.streak ?? 0) >= 3).length;
@@ -193,7 +231,8 @@
       renderEmpty(pool);
       return;
     }
-    byId('topic').textContent = `${current.group} · ${current.topic}`;
+    const classification = predictionCards.get(current.id);
+    byId('topic').textContent = `${current.group} · ${classification?.topic ?? current.topic}`;
     const isExpanded = current.kind === 'source';
     byId('face').textContent = (isExpanded ? '补全 · ' : '') + (revealed ? '背面' : '正面');
     byId('flashcard').dataset.face = revealed ? 'answer' : 'question';
@@ -201,6 +240,9 @@
     byId('question').textContent = current.question;
     byId('answer').textContent = revealed ? current.answer : '';
     byId('answer-content').hidden = !revealed;
+    byId('study-focus').hidden = !revealed || !classification;
+    byId('study-focus-label').textContent = revealed ? classification?.label ?? '' : '';
+    byId('study-focus-text').textContent = revealed ? classification?.focus ?? '' : '';
     const mistakes = byId('study-mistakes');
     const hasMistakes = Boolean(current.mistakes?.length);
     byId('answer-heading').textContent = hasMistakes ? '正确要点' : '参考要点';
@@ -361,7 +403,14 @@
     for (const card of cards) {
       const id = knowledgeKey(card);
       if (!entries.has(id)) {
-        entries.set(id, { deck: card.deck, group: card.group, title: card.question, hint: memory[id], cards: [] });
+        entries.set(id, {
+          deck: card.deck,
+          group: card.group,
+          title: card.question,
+          hint: memory[id],
+          classification: predictionCards.get(card.id),
+          cards: [],
+        });
       }
       const entry = entries.get(id);
       entry.cards.push(card);
@@ -369,24 +418,27 @@
     }
     for (const entry of entries.values()) {
       entry.keywords = searchText([entry.title, entry.group, decks[entry.deck].title,
+        predictionSections.get(entry.group)?.subject ?? '', entry.classification?.topic ?? '',
+        entry.classification?.focus ?? '',
         ...entry.cards.flatMap((card) => [card.topic, card.question, card.answer, card.note ?? '',
           ...(card.mistakes ?? []).flatMap((item) => [item.statement, item.correction]),
         ]),
       ].join(''));
     }
-    return [...entries.values()];
+    return [...entries.values()].sort((a, b) =>
+      (a.classification?.order ?? -1) - (b.classification?.order ?? -1),
+    );
   }
 
   const knowledgeEntries = buildKnowledgeEntries();
 
   function rebuildKnowledgeGroups() {
-    const groups = new Set(knowledgeEntries
-      .filter((entry) => knowledgeDeck.value === 'all' || entry.deck === knowledgeDeck.value)
-      .map((entry) => entry.group));
+    const pool = cards.filter((card) => knowledgeDeck.value === 'all' || card.deck === knowledgeDeck.value);
     const previous = knowledgeGroup.value;
-    knowledgeGroup.replaceChildren(new Option('全部章节', 'all'),
-      ...[...groups].map((group) => new Option(group, group)));
-    knowledgeGroup.value = groups.has(previous) ? previous : 'all';
+    const allLabel = knowledgeDeck.value === 'predictions' ? '全部题号' : '全部章节';
+    byId('knowledge-group-label').textContent = knowledgeDeck.value === 'predictions' ? '题号或专题' : '章节';
+    knowledgeGroup.replaceChildren(new Option(allLabel, 'all'), ...scopeOptions(pool));
+    knowledgeGroup.value = pool.some((card) => matchesScope(card, previous)) ? previous : 'all';
   }
 
   function appendKnowledgeAnswer(parent, card, showQuestion) {
@@ -420,9 +472,10 @@
     const terms = knowledgeSearch.value.trim().split(/\s+/).filter(Boolean).map(searchText);
     const deck = knowledgeDeck.value;
     const group = knowledgeGroup.value;
+    byId('knowledge-title').textContent = deck === 'predictions' ? '押题课题型目录' : '全部知识点';
     const matches = knowledgeEntries.filter((entry) =>
       (deck === 'all' || entry.deck === deck) &&
-      (group === 'all' || entry.group === group) &&
+      matchesScope(entry.cards[0], group) &&
       terms.every((term) => entry.keywords.includes(term)),
     );
     const count = matches.reduce((sum, entry) => sum + entry.cards.length, 0);
@@ -431,19 +484,41 @@
     const list = document.createDocumentFragment();
     let sectionKey;
     let section;
+    let theme;
+    let themeScope;
     for (const entry of matches) {
       const key = `${entry.deck}:${entry.group}`;
       if (key !== sectionKey) {
         sectionKey = key;
         section = document.createElement('section');
         section.className = 'knowledge-section';
-        appendText(section, 'h2', `${decks[entry.deck].title} · ${entry.group}`);
+        const questionSection = predictionSections.get(entry.group);
+        appendText(section, 'h2', questionSection
+          ? `${entry.group} · ${questionSection.subject}`
+          : `${decks[entry.deck].title} · ${entry.group}`);
         list.append(section);
+        themeScope = undefined;
+        theme = section;
+      }
+      const classification = entry.classification;
+      if (classification && classification.scope !== themeScope) {
+        themeScope = classification.scope;
+        theme = document.createElement('details');
+        theme.className = 'knowledge-theme';
+        theme.open = terms.length > 0 || group === themeScope;
+        appendText(theme, 'summary', classification.topic);
+        section.append(theme);
       }
       const detail = document.createElement('details');
       detail.className = 'knowledge-entry';
       const label = appendText(detail, 'summary', '');
-      appendText(label, 'span', entry.title);
+      const title = appendText(label, 'span', '', 'knowledge-prompt-title');
+      appendText(title, 'span', entry.title);
+      if (classification) {
+        const focus = appendText(title, 'span', '', 'knowledge-prompt-focus');
+        appendText(focus, 'strong', classification.label);
+        appendText(focus, 'span', classification.focus);
+      }
       detail.addEventListener('toggle', () => {
         if (!detail.open || detail.childElementCount > 1) return;
         if (entry.hint) {
@@ -455,14 +530,15 @@
         }
         for (const card of entry.cards) appendKnowledgeAnswer(detail, card, entry.cards.length > 1);
       });
-      section.append(detail);
+      theme.append(detail);
     }
     if (!matches.length) appendText(list, 'p', '没有找到匹配的知识点。试试其他关键词或切换章节。', 'knowledge-empty');
     knowledgeList.replaceChildren(list);
   }
 
   function showView(focusHeading = false) {
-    const showKnowledge = location.hash === '#knowledge';
+    const predictionDirectory = location.hash === '#predictions';
+    const showKnowledge = location.hash === '#knowledge' || predictionDirectory;
     byId('study-view').hidden = showKnowledge;
     knowledgeView.hidden = !showKnowledge;
     for (const [id, current] of [['study-nav', !showKnowledge], ['knowledge-nav', showKnowledge]]) {
@@ -470,7 +546,13 @@
       if (current) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    if (showKnowledge && !knowledgeList.childElementCount) renderKnowledge();
+    if (predictionDirectory) {
+      knowledgeDeck.value = 'predictions';
+      rebuildKnowledgeGroups();
+      renderKnowledge();
+    } else if (showKnowledge && !knowledgeList.childElementCount) {
+      renderKnowledge();
+    }
     if (focusHeading) {
       window.scrollTo(0, 0);
       const heading = byId(showKnowledge ? 'knowledge-title' : 'deck-title');
