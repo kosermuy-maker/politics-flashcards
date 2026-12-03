@@ -286,7 +286,12 @@
       appendText(topicEl, 'span', classification.topic, 'topic-theme');
     } else {
       topicEl.textContent = current.topic;
+      if (current.titleHighlighted) {
+        topicEl.textContent = '';
+        appendText(topicEl, 'mark', current.topic, 'source-highlight');
+      }
     }
+    byId('study-highlight-label').hidden = !hasSourceHighlight(current);
     const isExpanded = current.kind === 'source';
     byId('face').textContent = (isExpanded ? '补全 · ' : '') + (revealed ? '背面' : '正面');
     byId('flashcard').dataset.face = revealed ? 'answer' : 'question';
@@ -295,7 +300,8 @@
     const pointList = byId('study-answer-points');
     const nextPoint = byId('study-next-point');
     const points = battlePoints(current);
-    byId('answer').textContent = revealed && !points ? current.answer : '';
+    renderSourceHighlights(byId('answer'), revealed && !points ? current.answer : '',
+      revealed && !points ? current.answerHighlights : undefined);
     pointList.hidden = !revealed || !points;
     pointList.replaceChildren();
     nextPoint.hidden = true;
@@ -449,7 +455,34 @@
   }
 
   function battlePoints(card) {
-    return card?.deck === 'lastBattle' ? card.answer.split('\n') : null;
+    if (card?.deck !== 'lastBattle') return null;
+    let offset = 0;
+    return card.answer.split('\n').map((text) => {
+      const end = offset + text.length;
+      const highlights = card.answerHighlights?.filter(([start, stop]) => start < end && stop > offset)
+        .map(([start, stop]) => [Math.max(0, start - offset), Math.min(text.length, stop - offset)]);
+      offset = end + 1;
+      return { text, highlights };
+    });
+  }
+
+  function hasSourceHighlight(card) {
+    return card.titleHighlighted || Boolean(card.answerHighlights?.length);
+  }
+
+  function renderSourceHighlights(parent, text, ranges = []) {
+    if (!ranges.length) {
+      parent.textContent = text;
+      return;
+    }
+    parent.textContent = '';
+    let offset = 0;
+    for (const [start, end] of ranges) {
+      parent.append(text.slice(offset, start));
+      appendText(parent, 'mark', text.slice(start, end), 'source-highlight');
+      offset = end;
+    }
+    parent.append(text.slice(offset));
   }
 
   function appendSourceContext(parent, card) {
@@ -464,7 +497,9 @@
   function appendNextPoint(list, button, points) {
     const index = list.childElementCount;
     if (index >= points.length) return;
-    const point = appendText(list, 'li', points[index]);
+    const { text, highlights } = points[index];
+    const point = appendText(list, 'li', '');
+    renderSourceHighlights(point, text, highlights);
     point.tabIndex = -1;
     button.hidden = index + 1 >= points.length;
     button.textContent = `看第 ${index + 2} 点 · 共 ${points.length} 点`;
@@ -574,7 +609,8 @@
       appendNextPoint(list, button, points);
       button.addEventListener('click', () => appendNextPoint(list, button, points)?.focus());
     } else {
-      appendText(block, 'p', card.answer, 'knowledge-text');
+      const answer = appendText(block, 'p', '', 'knowledge-text');
+      renderSourceHighlights(answer, card.answer, card.answerHighlights);
     }
     appendSourceContext(block, card);
     if (card.mistakes?.length) {
@@ -598,7 +634,9 @@
       appendText(label, 'span', card?.kind === 'source' ? '补全' : '主卡', 'card-kind');
     }
     const title = appendText(label, 'span', '', 'knowledge-prompt-title');
-    appendText(title, 'span', entry.title);
+    const titleHighlighted = entry.cards.some((card) => card.titleHighlighted);
+    appendText(title, titleHighlighted ? 'mark' : 'span', entry.title, titleHighlighted ? 'source-highlight' : undefined);
+    if (entry.cards.some(hasSourceHighlight)) appendText(label, 'span', '原文黄标', 'source-highlight-label');
     const fillAnswer = () => {
       if (!detail.open || detail.childElementCount > 1) return;
       if (entry.hint) {

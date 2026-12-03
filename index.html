@@ -10,12 +10,12 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=12">
-  <script defer src="cards.js?v=7"></script>
+  <link rel="stylesheet" href="style.css?v=13">
+  <script defer src="cards.js?v=13"></script>
   <script defer src="memory.js?v=5"></script>
   <script defer src="predictions.js?v=8"></script>
-  <script defer src="last-battle.js?v=12"></script>
-  <script defer src="app.js?v=12"></script>
+  <script defer src="last-battle.js?v=13"></script>
+  <script defer src="app.js?v=13"></script>
 </head>
 <body>
   <header class="top">
@@ -79,7 +79,10 @@
         <span id="progress-label"></span>
       </div>
       <article id="flashcard" class="flashcard" aria-labelledby="question" hidden>
-        <div class="card-meta"><span id="topic"></span><span id="face">正面</span></div>
+        <div class="card-meta">
+          <span id="topic"></span>
+          <div class="card-labels"><span id="study-highlight-label" class="source-highlight-label" hidden>原文黄标</span><span id="face">正面</span></div>
+        </div>
         <h2 id="question" tabindex="-1"></h2>
         <div id="study-hint" class="memory-hint" hidden>
           <strong>记忆提示</strong>
