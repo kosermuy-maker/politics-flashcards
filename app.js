@@ -200,6 +200,11 @@
       const next = progress[orderKey()];
       completed = next === null ? pool.length : Math.max(0, pool.findIndex((card) => card.id === next));
       queue = pool.slice(completed);
+    } else if (selection.mode === 'due') {
+      const today = dateKey();
+      queue = pool.filter((card) => isDue(card, today))
+        .sort((a, b) => Number(Boolean(progress[b.id].needsPractice)) - Number(Boolean(progress[a.id].needsPractice))
+          || progress[a.id].due.localeCompare(progress[b.id].due));
     } else if (selection.mode === 'hard') {
       queue = pool.filter((card) => progress[card.id]?.needsPractice);
     } else {
@@ -247,7 +252,12 @@
       button.setAttribute('aria-pressed', String(button.dataset.deck === selection.deck));
     });
     byId('mode-switch').hidden = Boolean(deck.orderedOnly);
+    const hardCount = pool.filter((card) => progress[card.id]?.needsPractice).length;
     modeButtons.forEach((button) => {
+      if (button.dataset.mode === 'hard') button.textContent = `难记 ${hardCount}`;
+      if (button.dataset.mode === 'ordered') {
+        button.textContent = progress[orderKey()] && selection.mode !== 'ordered' ? '继续顺刷' : '顺序刷';
+      }
       button.setAttribute('aria-pressed', String(button.dataset.mode === selection.mode));
     });
     byId('deck-title').textContent = deck.title;
@@ -353,6 +363,16 @@
         : '这个范围已刷到最后一张。可以从头再刷，或切换到每日随机。';
       action.textContent = '从头顺序刷';
       action.dataset.nextMode = 'restart-ordered';
+      return;
+    }
+
+    if (selection.mode === 'due') {
+      const remaining = pool.filter((card) => isDue(card, dateKey())).length;
+      byId('empty-title').textContent = remaining ? '本轮复习完成' : '当前范围已无到期卡';
+      byId('empty-message').textContent = remaining
+        ? `还有 ${remaining} 张没记住，可以再背一轮。` : '想接着背新卡，可以切回每日随机。';
+      action.textContent = remaining ? '再背到期卡' : '进入每日随机';
+      action.dataset.nextMode = remaining ? 'due' : 'daily';
       return;
     }
 
